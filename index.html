@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="es" data-type="product" data-motion="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="page-type" content="product">
+<meta name="site-kind" content="other">
+<title>NIVARA Skincare Studio · Cuidado de la piel con precisión y frescura</title>
+<meta name="description" content="Seis fórmulas esenciales, sin fragancia, para una piel equilibrada. Limpiador, crema, sérum, tónico, bruma y crema de noche.">
+<meta property="og:title" content="NIVARA Skincare Studio">
+<meta property="og:description" content="Cuidado de la piel con precisión y frescura. Seis fórmulas esenciales, sin fragancia.">
+<meta property="og:image" content="assets/img/share.jpg">
+<meta name="theme-color" content="#021861">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="assets/logos/Nivara_monograma_color.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/img/fondo-1600.jpg" as="image">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<!-- Dirección: marca de producto · paleta del brand book (Navy 60 / Cobalt 30 / Red 10) · Inter única familia ·
+     escenario 3D continuo en una sola pantalla fija, recorrido por scroll. -->
+<a class="skip" href="#gama">Saltar al contenido</a>
+
+<header class="nav" id="nav" data-theme="dark">
+  <a class="nav__logo" href="#inicio" aria-label="NIVARA Skincare Studio, inicio">
+    <img class="logo logo--dark" src="assets/logos/Nivara_horizontal_blanco_sobre_oscuro.svg" alt="" width="169" height="56">
+    <img class="logo logo--light" src="assets/logos/Nivara_horizontal_color.svg" alt="" width="169" height="56">
+  </a>
+  <nav class="nav__links" aria-label="Principal">
+    <a href="#gama" data-jump="gama">Gama</a>
+    <a href="#principios">La marca</a>
+    <a href="#rutina">Rutina</a>
+    <a href="#cajas">Cajas</a>
+  </nav>
+  <a class="btn btn--sm btn--red" href="#rutina">Armar mi rutina</a>
+  <button class="nav__toggle" type="button" aria-expanded="false" aria-controls="menu" aria-label="Abrir menú"><span></span><span></span></button>
+</header>
+<div class="menu" id="menu" hidden>
+  <a href="#gama">Gama</a>
+  <a href="#principios">La marca</a>
+  <a href="#rutina">Rutina</a>
+  <a href="#cajas">Cajas</a>
+  <a class="btn btn--red" href="#rutina">Armar mi rutina</a>
+</div>
+
+<main>
+<!-- 1 · ESCENARIO: hero + gama (una sola pantalla fija, el scroll mueve la cámara) -->
+<section class="stage" id="inicio" aria-label="Gama NIVARA">
+  <div class="stage__pin" id="pin">
+    <img class="stage__bg" id="bg" src="assets/img/fondo-1600.jpg" alt="" width="1600" height="506">
+    <canvas class="stage__gl" id="gl" aria-hidden="true"></canvas>
+    <div class="stage__scrim" aria-hidden="true"></div>
+
+    <div class="panel panel--hero" id="p-hero" data-enter>
+      <h1 class="h-display">Cuidado de la piel con precisión y frescura.</h1>
+      <p class="lead">Seis fórmulas esenciales, sin fragancia, para una piel equilibrada.</p>
+      <div class="actions">
+        <a class="btn btn--red" href="#gama" data-jump="gama">Ver la gama</a>
+        <a class="btn btn--ghost" href="#principios">Conocer NIVARA</a>
+      </div>
+    </div>
+
+    <div class="panel panel--range" id="p-range" aria-hidden="true">
+      <h2 class="h-title">Seis fórmulas.<br>Una rutina.</h2>
+      <p class="lead lead--sm">Un envase por paso. Sin fragancia.</p>
+    </div>
+
+    <article class="panel panel--prod" data-i="0" id="gama">
+      <p class="tag">Dispensador</p>
+      <h2 class="h-prod">Gentle Cleanser</h2>
+      <p class="lead lead--sm">Limpia sin resecar.</p>
+      <dl class="facts"><div><dt>Paso</dt><dd>Limpiar</dd></div><div><dt>Contenido</dt><dd>100 ml</dd></div><div><dt>Fórmula</dt><dd>Sin fragancia</dd></div></dl>
+    </article>
+    <article class="panel panel--prod" data-i="1">
+      <p class="tag">Tubo</p>
+      <h2 class="h-prod">Barrier Cream</h2>
+      <p class="lead lead--sm">Cuida la barrera de la piel, cada día.</p>
+      <dl class="facts"><div><dt>Paso</dt><dd>Proteger</dd></div><div><dt>Contenido</dt><dd>100 ml</dd></div><div><dt>Fórmula</dt><dd>Sin fragancia</dd></div></dl>
+    </article>
+    <article class="panel panel--prod" data-i="2">
+      <p class="tag">Gotero</p>
+      <h2 class="h-prod">Glow Serum</h2>
+      <p class="lead lead--sm">Una dosis precisa, gota a gota.</p>
+      <dl class="facts"><div><dt>Paso</dt><dd>Tratar</dd></div><div><dt>Contenido</dt><dd>100 ml</dd></div><div><dt>Fórmula</dt><dd>Sin fragancia</dd></div></dl>
+    </article>
+    <article class="panel panel--prod" data-i="3">
+      <p class="tag">Frasco</p>
+      <h2 class="h-prod">Balance Toner</h2>
+      <p class="lead lead--sm">Equilibra la piel después de limpiar.</p>
+      <dl class="facts"><div><dt>Paso</dt><dd>Equilibrar</dd></div><div><dt>Contenido</dt><dd>100 ml</dd></div><div><dt>Fórmula</dt><dd>Sin fragancia</dd></div></dl>
+    </article>
+    <article class="panel panel--prod" data-i="4">
+      <p class="tag">Spray</p>
+      <h2 class="h-prod">Hydra Mist</h2>
+      <p class="lead lead--sm">Hidratación en bruma, cuando la necesites.</p>
+      <dl class="facts"><div><dt>Paso</dt><dd>Refrescar</dd></div><div><dt>Contenido</dt><dd>100 ml</dd></div><div><dt>Fórmula</dt><dd>Sin fragancia</dd></div></dl>
+    </article>
+    <article class="panel panel--prod" data-i="5">
+      <p class="tag">Pote</p>
+      <h2 class="h-prod">Night Cream</h2>
+      <p class="lead lead--sm">Cierra la rutina antes de dormir.</p>
+      <dl class="facts"><div><dt>Paso</dt><dd>Nutrir</dd></div><div><dt>Contenido</dt><dd>50 ml</dd></div><div><dt>Fórmula</dt><dd>Sin fragancia</dd></div></dl>
+    </article>
+
+    <nav class="rail" id="rail" aria-label="Productos">
+      <button type="button" data-go="0">Gentle Cleanser</button>
+      <button type="button" data-go="1">Barrier Cream</button>
+      <button type="button" data-go="2">Glow Serum</button>
+      <button type="button" data-go="3">Balance Toner</button>
+      <button type="button" data-go="4">Hydra Mist</button>
+      <button type="button" data-go="5">Night Cream</button>
+    </nav>
+  </div>
+</section>
+
+<!-- 2 · LA MARCA -->
+<section class="sec sec--navy" id="principios" data-header="dark">
+  <div class="wrap grid-2">
+    <div>
+      <h2 class="h-title">Pocos productos, bien pensados.</h2>
+      <p class="statement" id="statement">NIVARA une el rigor de un laboratorio con la delicadeza de una flor abierta. Una gama corta, diseño preciso y presencia botánica para una rutina diaria simple.</p>
+    </div>
+    <ul class="pillars">
+      <li><h3>Propósito</h3><p>Hacer que el cuidado diario de la piel sea claro, simple y agradable.</p></li>
+      <li><h3>Promesa</h3><p>Fórmulas esenciales, sin fragancia, para una piel equilibrada.</p></li>
+      <li><h3>Posicionamiento</h3><p>Skincare de estudio: gama corta, diseño preciso, presencia botánica.</p></li>
+      <li><h3>Valores</h3><p>Claridad, cuidado, precisión y frescura.</p></li>
+    </ul>
+  </div>
+</section>
+
+<!-- 3 · RUTINA -->
+<section class="sec sec--mist" id="rutina" data-header="light">
+  <div class="wrap">
+    <div class="rutina__head">
+      <h2 class="h-title h-title--navy">Tu rutina, en pocos pasos.</h2>
+      <div class="seg" role="tablist" aria-label="Momento del día">
+        <span class="seg__thumb" aria-hidden="true"></span>
+        <button type="button" role="tab" id="t-am" aria-selected="true" aria-controls="steps" data-mode="am">Mañana</button>
+        <button type="button" role="tab" id="t-pm" aria-selected="false" aria-controls="steps" data-mode="pm" tabindex="-1">Noche</button>
+      </div>
+    </div>
+    <ol class="steps" id="steps" role="tabpanel" aria-labelledby="t-am"></ol>
+    <div class="anytime">
+      <img src="assets/img/p-hydra.webp" alt="Hydra Mist, spray de vidrio esmerilado" width="220" height="330" loading="lazy">
+      <div>
+        <h3>Hydra Mist, cuando la necesites</h3>
+        <p>Bruma de vidrio esmerilado, para llevar contigo. Sin fragancia.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 · CAJAS -->
+<section class="sec sec--paper" id="cajas" data-header="light">
+  <div class="wrap cajas">
+    <div class="cajas__copy">
+      <h2 class="h-title h-title--navy">Cada envase llega en su caja.</h2>
+      <p class="lead lead--ink">Cartón mate en navy, cobalto, rojo y azul claro. Etiqueta blanca, siempre legible sobre el color de la caja.</p>
+      <p class="hint" id="hint">Arrastra para girar</p>
+    </div>
+    <div class="cajas__view">
+      <canvas id="gl2" aria-label="Cajas NIVARA escalonadas por tamaño, modelo 3D que se puede girar" role="img"></canvas>
+    </div>
+  </div>
+</section>
+
+<!-- 5 · CIERRE -->
+<section class="close" id="cierre" data-header="dark">
+  <img class="close__bg" src="assets/img/fondo-1600.jpg" alt="" width="1600" height="506" loading="lazy">
+  <div class="close__scrim" aria-hidden="true"></div>
+  <div class="wrap close__in">
+    <h2 class="h-display h-display--sm">Una rutina simple empieza con un solo paso.</h2>
+    <div class="actions">
+      <a class="btn btn--red" href="#gama" data-jump="gama">Ver la gama</a>
+      <a class="btn btn--ghost" href="mailto:hola@nivara.example">hola@nivara.example</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot" data-header="dark">
+  <div class="wrap foot__in">
+    <img src="assets/logos/Nivara_horizontal_blanco_sobre_oscuro.svg" alt="NIVARA Skincare Studio" width="169" height="56" loading="lazy">
+    <nav aria-label="Pie">
+      <a href="#gama">Gama</a><a href="#principios">La marca</a><a href="#rutina">Rutina</a><a href="#cajas">Cajas</a>
+    </nav>
+    <p class="foot__note">NIVARA es una marca genérica de ejemplo. Nombre, textos y contactos son ficticios. Modelos 3D y render propios del brand book 2026.</p>
+  </div>
+</footer>
+
+<script src="js/app.js" type="module"></script>
+</body>
+</html>
