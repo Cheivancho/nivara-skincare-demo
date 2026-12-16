@@ -287,7 +287,7 @@ function makeBackdrop(tex, aspectTex) {
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.9999, 1.0); }',
     fragmentShader: `uniform sampler2D map; uniform float uFrac,uCx,uCy,uZoom,uDim,uTime,uRaw; varying vec2 vUv;
       void main(){ vec2 uv = vec2(uCx + (vUv.x-.5)*uFrac/uZoom, uCy + (vUv.y-.5)/uZoom);
-        uv += 0.0012 * vec2(sin(uv.y*11.0 + uTime*0.55) + sin(uv.y*23.0 - uTime*0.8)*0.5, cos(uv.x*9.0 + uTime*0.47) + cos(uv.x*19.0 + uTime*0.7)*0.5);
+        uv += 0.0006 * vec2(sin(uv.y*7.0 + uTime*0.16) + sin(uv.y*13.0 - uTime*0.23)*0.4, cos(uv.x*6.0 + uTime*0.14) + cos(uv.x*11.0 + uTime*0.2)*0.4);
         vec3 c = texture2D(map, uv).rgb; vec4 o = vec4(c*uDim, 1.0);
         gl_FragColor = uRaw > 0.5 ? o : linearToOutputTexel(o);
       }`,
@@ -593,13 +593,13 @@ function initPetals() {
   });
   /* ráfagas: muchos pétalos que cruzan la pantalla rápido al entrar a una sección */
   const B = []; let lastBurst = 0, dirB = 1;
-  window.__burst = (n = 46) => {
-    const t = performance.now(); if (t - lastBurst < 700) return; lastBurst = t;
+  window.__burst = (n = 30) => {
+    const t = performance.now(); if (t - lastBurst < 1200) return; lastBurst = t;
     dirB = -dirB;
-    for (let i = 0; i < n && B.length < 140; i++) {
+    for (let i = 0; i < n && B.length < 90; i++) {
       const dep = rnd(0.35, 1);
-      B.push({ x: dirB > 0 ? rnd(-260, -30) : W + rnd(30, 260), y: rnd(-0.05, 0.95) * H, vx: dirB * rnd(1100, 2100) * (0.6 + dep * 0.5), vy: rnd(-260, 380), d: dep,
-        sp: pick(), rot: rnd(0, 6.28), vr: rnd(-9, 9), ph: rnd(0, 6.28), t0: t + rnd(0, 260) });
+      B.push({ x: dirB > 0 ? rnd(-260, -30) : W + rnd(30, 260), y: rnd(-0.05, 0.9) * H, vx: dirB * rnd(480, 860) * (0.6 + dep * 0.5), vy: rnd(-90, 150), d: dep,
+        sp: pick(), rot: rnd(0, 6.28), vr: rnd(-2.4, 2.4), ph: rnd(0, 6.28), t0: t + rnd(0, 700) });
     }
   };
   let lastY = scrollY, vel = 0, last = performance.now();
@@ -626,11 +626,11 @@ function initPetals() {
     const tn = performance.now();
     for (let i = B.length - 1; i >= 0; i--) {
       const p = B[i]; if (tn < p.t0) continue;
-      p.ph += dt * 7; p.x += p.vx * dt; p.y += (p.vy + Math.sin(p.ph) * 140) * dt; p.vy += 120 * dt; p.rot += p.vr * dt;
+      p.ph += dt * 2.6; p.x += p.vx * dt; p.y += (p.vy + Math.sin(p.ph) * 60) * dt; p.vy += 35 * dt; p.rot += p.vr * dt;
       if (p.x < -320 || p.x > W + 320 || p.y > H + 120) { B.splice(i, 1); continue; }
       const sz = 52 + 84 * p.d;
       if (!atlasOk) continue;
-      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(Math.cos(p.ph * 0.8) * 0.4 + 0.7, 1);
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(Math.cos(p.ph * 0.8) * 0.35 + 0.7, 1);
       ctx.globalAlpha = 0.75 + 0.25 * p.d; dsp(p.sp, sz); ctx.restore();
     }
   };
