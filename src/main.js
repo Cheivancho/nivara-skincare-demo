@@ -14,6 +14,7 @@ const ramp = (v, a, b) => clamp((v - a) / (b - a));
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MODELS = 'assets/models/';
+const IS_MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
 
 /* ---------------- Cabecera, menú, saltos ---------------- */
 const nav = $('#nav');
@@ -27,6 +28,8 @@ toggle.addEventListener('click', () => {
   document.body.classList.toggle('menu-open', open);
   document.body.style.overflow = open ? 'hidden' : '';
 });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { toggle.click(); toggle.focus(); } });
+matchMedia('(min-width: 981px)').addEventListener('change', (m) => { if (m.matches && !menu.hidden) toggle.click(); });
 menu.addEventListener('click', (e) => {
   if (e.target.closest('a')) {
     menu.hidden = true; toggle.setAttribute('aria-expanded', 'false');
@@ -53,8 +56,11 @@ const KP = TL.per / 95; // los tiempos de los paneles se escalan con la duració
 const T0 = TL.hero + TL.pull + TL.lineup; // inicio del primer producto
 const prodStart = (i) => T0 + i * TL.per;
 const TOTAL = T0 + 6 * TL.per + TL.end;
-stageEl.style.setProperty('--stage-h', TOTAL + 100 + 'vh');
-const vhPx = () => innerHeight;
+/* unidad estable: svh no cambia cuando la barra del navegador móvil se oculta o aparece */
+const UNIT = (window.CSS && CSS.supports && CSS.supports('height', '1svh')) ? 'svh' : 'vh';
+stageEl.style.setProperty('--stage-h', TOTAL + 100 + UNIT);
+const pinEl = $('#pin');
+const vhPx = () => pinEl.offsetHeight || innerHeight;
 let stageY = 0;
 const measureStage = () => { stageY = stageEl.getBoundingClientRect().top + scrollY; };
 measureStage(); addEventListener('resize', measureStage); addEventListener('load', measureStage);
@@ -65,13 +71,13 @@ document.addEventListener('click', (e) => {
   const a = e.target.closest('a[href^="#"]');
   if (a) {
     const id = a.getAttribute('href').slice(1);
-    if (a.dataset.jump === 'gama' || id === 'gama') { e.preventDefault(); goToVh(prodStart(0) + 62); return; }
+    if (a.dataset.jump === 'gama' || id === 'gama') { e.preventDefault(); goToVh(prodStart(0) + 48); return; }
     if (id === 'inicio') { e.preventDefault(); scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }); return; }
     const t = document.getElementById(id);
     if (t) { e.preventDefault(); scrollTo({ top: t.getBoundingClientRect().top + scrollY, behavior: reduce ? 'auto' : 'smooth' }); }
   }
   const b = e.target.closest('[data-go]');
-  if (b) goToVh(prodStart(+b.dataset.go) + 62);
+  if (b) goToVh(prodStart(+b.dataset.go) + 48);
 });
 
 /* ---------------- Frase que se enciende con el scroll ---------------- */
@@ -330,21 +336,43 @@ async function initStage() {
 
   const texLoader = new THREE.TextureLoader();
   const bgTex = await texLoader.loadAsync('assets/img/fondo-wide.jpg');
-  bgTex.colorSpace = THREE.SRGBColorSpace; bgTex.wrapS = bgTex.wrapT = THREE.MirroredRepeatWrapping; bgTex.anisotropy = 4;
+  bgTex.colorSpace = THREE.SRGBColorSpace; bgTex.wrapS = bgTex.wrapT = THREE.MirroredRepeatWrapping;
+  /* sin mipmaps: en WebKit (iPhone) generarlos para esta imagen de 2560 px dejaba el fondo negro */
+  bgTex.generateMipmaps = false; bgTex.minFilter = bgTex.magFilter = THREE.LinearFilter;
   const ASPECT_TEX = bgTex.image.width / bgTex.image.height;
   const backdrop = makeBackdrop(bgTex, ASPECT_TEX);
   scene.add(backdrop);
-  /* fondo animado: bucle renderizado desde el .blend del fondo (los pétalos se mecen de verdad) */
+  /* fondo animado: bucle renderizado desde el .blend del fondo (los pétalos se mecen de verdad).
+     Se pide después de cargar los modelos para no competir con ellos por la red del móvil, y la
+     textura solo se cambia cuando el vídeo ya entrega fotogramas reales (si no, iOS pinta negro). */
   let vid = null, vidOn = false;
-  if (!reduce) {
+  const saveData = navigator.connection && (navigator.connection.saveData || /(^|-)2g$/.test(navigator.connection.effectiveType || ''));
+  function startVideo() {
+    if (reduce || saveData || vid) return;
     vid = document.createElement('video');
-    vid.muted = true; vid.loop = true; vid.playsInline = true; vid.preload = 'auto'; vid.setAttribute('playsinline', '');
+    vid.muted = true; vid.defaultMuted = true; vid.loop = true; vid.playsInline = true; vid.preload = 'auto';
+    vid.setAttribute('playsinline', ''); vid.setAttribute('webkit-playsinline', ''); vid.setAttribute('muted', '');
     vid.src = vid.canPlayType('video/mp4; codecs="avc1.42E01E"') ? 'assets/video/fondo.mp4' : 'assets/video/fondo.webm';
-    vid.play().then(() => {
+    let swapped = false, tries = 0;
+    const probe = document.createElement('canvas'); probe.width = 16; probe.height = 9;
+    const pctx = probe.getContext('2d', { willReadFrequently: true });
+    /* comprueba que el fotograma tenga imagen real: algunos navegadores dan fotogramas negros si no pueden decodificar */
+    const hasPicture = () => {
+      try { pctx.drawImage(vid, 0, 0, 16, 9); const d = pctx.getImageData(0, 0, 16, 9).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2]; return sum / (d.length / 4) > 18; } catch (e) { return false; }
+    };
+    const swap = () => {
+      if (swapped || !vid || vid.readyState < 2 || !vid.videoWidth || vid.currentTime <= 0) return;
+      if (!hasPicture()) { if (++tries > 8) vid.removeEventListener('timeupdate', swap); return; }
+      swapped = true;
       const vt = new THREE.VideoTexture(vid);
       vt.colorSpace = THREE.SRGBColorSpace; vt.wrapS = vt.wrapT = THREE.MirroredRepeatWrapping; vt.minFilter = vt.magFilter = THREE.LinearFilter; vt.generateMipmaps = false;
       backdrop.material.uniforms.map.value = vt; backdrop.material.uniforms.uRaw.value = 1; vidOn = true;
-    }).catch(() => { vid = null; });
+    };
+    vid.addEventListener('timeupdate', swap);
+    vid.addEventListener('error', () => { vid = null; vidOn = false; });
+    vid.play().catch(() => { /* modo ahorro de batería: se reintenta con el primer toque */ });
+    const retry = () => { if (vid && !vidOn && vid.paused) vid.play().catch(() => {}); };
+    addEventListener('pointerdown', retry, { passive: true, once: true });
   }
 
   const range = new THREE.Group(); scene.add(range);
@@ -364,10 +392,10 @@ async function initStage() {
     items.push({ holder, spin, rot: 0, ...p });
   });
 
+  let W = 0, H = 0;
   /* --- poses de cámara --- */
-  const portrait = () => innerWidth / innerHeight < 0.9;
   function poseFor(kind, i = 0) {
-    const asp = innerWidth / innerHeight; const pt = asp < 0.9;
+    const asp = W && H ? W / H : innerWidth / innerHeight; const pt = asp < 0.9;
     if (kind === 'hero') {
       const p = items[0];
       return pt ? { tx: p.x, ty: 0.1, h: 0.5, ox: 0, oy: -0.2 } : { tx: p.x, ty: 0.105, h: 0.31, ox: 0.2, oy: 0 };
@@ -395,16 +423,27 @@ async function initStage() {
   }
 
   /* --- tamaño --- */
-  let W = 0, H = 0, quality = 1;
+  /* gama media/baja: se empieza con menos píxeles; la calidad adaptable ajusta después */
+  const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 3;
+  let quality = IS_MOBILE && weak ? 0.8 : 1;
+  let rW = -1, rH = -1, rQ = -1;
   function resize() {
-    const dpr = Math.max(0.6, Math.min(devicePixelRatio || 1, innerWidth < 700 ? 1.5 : 1.5) * quality);
+    const dpr = Math.max(0.6, Math.min(devicePixelRatio || 1, IS_MOBILE ? 1.35 : 1.5) * quality);
     W = canvas.clientWidth; H = canvas.clientHeight;
-    renderer.setPixelRatio(dpr); renderer.setSize(W, H, false);
-    camera.aspect = W / H; camera.updateProjectionMatrix();
-    const frac = Math.min(1, (W / H) / ASPECT_TEX);
-    backdrop.material.uniforms.uFrac.value = frac;
+    if (!W || !H) return;
+    /* la barra de direcciones del móvil dispara "resize" al hacer scroll: si el lienzo no cambió, no se reasigna */
+    if (W !== rW || H !== rH || quality !== rQ) {
+      rW = W; rH = H; rQ = quality;
+      renderer.setPixelRatio(dpr); renderer.setSize(W, H, false);
+      camera.aspect = W / H; camera.updateProjectionMatrix();
+      const frac = Math.min(1, (W / H) / ASPECT_TEX);
+      backdrop.material.uniforms.uFrac.value = frac;
+    }
   }
   resize(); addEventListener('resize', () => { resize(); });
+  /* iOS puede soltar el contexto WebGL si falta memoria: se vuelve a la imagen y se recupera sola */
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); document.documentElement.classList.add('no-gl'); });
+  canvas.addEventListener('webglcontextrestored', () => { document.documentElement.classList.remove('no-gl'); rW = -1; resize(); });
 
   /* --- bucle --- */
   const state = { tx: 0, ty: 0, h: 0.34, ox: 0, oy: 0, minW: 0, init: false };
@@ -486,8 +525,16 @@ async function initStage() {
     const kr = railA.toFixed(3);
     if (panels.rail._k !== kr) { panels.rail._k = kr; panels.rail.style.setProperty('--ra', kr); panels.rail.style.setProperty('--ry', (1 - railA) * 18 + 'px'); }
     panels.rail.classList.toggle('on', railA > 0.02);
-    const cur = clamp(Math.floor((sv - T0 + TL.per * 0.4) / TL.per), 0, 5);
-    if (railBtns._cur !== cur) { if (railBtns._cur !== undefined && sv > T0 - 10 && window.__burst) window.__burst(34); railBtns._cur = cur; railBtns.forEach((b, i) => b.setAttribute('aria-current', i === cur ? 'true' : 'false')); }
+    /* el producto "actual" cambia a mitad del viaje entre un panel y el siguiente (coincide con lo que se ve) */
+    const cur = clamp(Math.floor((sv - T0 - 11) / TL.per), 0, 5);
+    if (railBtns._cur !== cur) {
+      if (railBtns._cur !== undefined && sv > T0 - 10 && window.__burst) window.__burst(IS_MOBILE ? 14 : 34);
+      railBtns._cur = cur; railBtns.forEach((b, i) => b.setAttribute('aria-current', i === cur ? 'true' : 'false'));
+      /* en pantallas estrechas el riel se desplaza: el botón activo siempre queda a la vista */
+      const rb = railBtns[cur], rl = panels.rail;
+      if (rl.scrollWidth > rl.clientWidth + 2) rl.scrollTo({ left: rb.offsetLeft - (rl.clientWidth - rb.offsetWidth) / 2, behavior: reduce || !rl._seen ? 'auto' : 'smooth' });
+      rl._seen = true;
+    }
     const ksc = Math.max(heroA, prodA).toFixed(3);
     if (scrimEl._k !== ksc) { scrimEl._k = ksc; scrimEl.style.setProperty('--scrim', ksc); }
 
@@ -496,6 +543,7 @@ async function initStage() {
   }
   requestAnimationFrame(frame);
   stageEl.classList.add('is-ready');
+  startVideo();
   window.__nivara = { camera, state, items, TL, TOTAL, ready: true, renderer, scene, backdrop };
 }
 
@@ -526,8 +574,10 @@ async function initBoxes() {
   });
   let W = 0, H = 0, quality = 1;
   function resize() {
-    const dpr = Math.min(devicePixelRatio || 1, 2);
-    W = canvas.clientWidth; H = canvas.clientHeight; renderer.setPixelRatio(dpr); renderer.setSize(W, H, false);
+    const dpr = Math.min(devicePixelRatio || 1, IS_MOBILE ? 1.5 : 2);
+    const nW = canvas.clientWidth, nH = canvas.clientHeight;
+    if (!nW || !nH || (nW === W && nH === H)) return;
+    W = nW; H = nH; renderer.setPixelRatio(dpr); renderer.setSize(W, H, false);
     camera.aspect = W / H; camera.updateProjectionMatrix();
     const tanH = Math.tan((15 * Math.PI) / 360);
     const needW = 0.54, needH = 0.36;
@@ -582,10 +632,12 @@ function initPetals() {
   const REDS = CELLS.filter((c) => c[0] >= 7), BLUES = CELLS.filter((c) => c[0] < 7);
   const pick = () => { const l = Math.random() < 0.5 ? REDS : BLUES; return l[(Math.random() * l.length) | 0]; };
   const dsp = (c, sz) => ctx.drawImage(atlas, c[0] * CELL, c[1] * CELL, CELL, CELL, -sz / 2, -sz / 2, sz, sz);
-  const N = innerWidth < 700 ? 9 : 16;
+  /* en móvil: menos pétalos, más pequeños y más tenues, para que no tapen el texto ni pesen */
+  const SM = Math.min(innerWidth, innerHeight) < 700;
+  const N = SM ? 6 : 16, SZ = SM ? 0.5 : 1, AL = SM ? 0.62 : 1;
   const rnd = (a, b) => a + Math.random() * (b - a);
   let W = 0, H = 0;
-  const size = () => { const d = Math.min(devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); };
+  const size = () => { if (W === innerWidth && H === innerHeight) return; const d = Math.min(devicePixelRatio || 1, SM ? 1 : 1.5); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); };
   size(); addEventListener('resize', size);
   const P = Array.from({ length: N }, (_, i) => {
     const depth = rnd(0.3, 1);
@@ -596,7 +648,7 @@ function initPetals() {
   window.__burst = (n = 30) => {
     const t = performance.now(); if (t - lastBurst < 1200) return; lastBurst = t;
     dirB = -dirB;
-    for (let i = 0; i < n && B.length < 90; i++) {
+    for (let i = 0; i < n && B.length < (SM ? 24 : 90); i++) {
       const dep = rnd(0.35, 1);
       B.push({ x: dirB > 0 ? rnd(-260, -30) : W + rnd(30, 260), y: rnd(-0.05, 0.9) * H, vx: dirB * rnd(480, 860) * (0.6 + dep * 0.5), vy: rnd(-90, 150), d: dep,
         sp: pick(), rot: rnd(0, 6.28), vr: rnd(-2.4, 2.4), ph: rnd(0, 6.28), t0: t + rnd(0, 700) });
@@ -618,20 +670,20 @@ function initPetals() {
       if (p.y > H + 60) { p.y = -60; p.x = rnd(0, W); }
       else if (p.y < -60) { p.y = H + 60; p.x = rnd(0, W); }
       if (p.x < -60) p.x = W + 50; else if (p.x > W + 60) p.x = -50;
-      const sz = 42 + 72 * p.d;
+      const sz = (42 + 72 * p.d) * SZ;
       if (!atlasOk) continue;
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(Math.cos(p.ph * 1.3) * 0.45 + 0.65, 1);
-      ctx.globalAlpha = 0.55 + 0.4 * p.d; dsp(p.sp, sz); ctx.restore();
+      ctx.globalAlpha = (0.55 + 0.4 * p.d) * AL; dsp(p.sp, sz); ctx.restore();
     }
     const tn = performance.now();
     for (let i = B.length - 1; i >= 0; i--) {
       const p = B[i]; if (tn < p.t0) continue;
       p.ph += dt * 2.6; p.x += p.vx * dt; p.y += (p.vy + Math.sin(p.ph) * 60) * dt; p.vy += 35 * dt; p.rot += p.vr * dt;
       if (p.x < -320 || p.x > W + 320 || p.y > H + 120) { B.splice(i, 1); continue; }
-      const sz = 52 + 84 * p.d;
+      const sz = (52 + 84 * p.d) * SZ;
       if (!atlasOk) continue;
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(Math.cos(p.ph * 0.8) * 0.35 + 0.7, 1);
-      ctx.globalAlpha = 0.75 + 0.25 * p.d; dsp(p.sp, sz); ctx.restore();
+      ctx.globalAlpha = (0.75 + 0.25 * p.d) * AL; dsp(p.sp, sz); ctx.restore();
     }
   };
   requestAnimationFrame(loop);
