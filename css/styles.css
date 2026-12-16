@@ -229,8 +229,39 @@ ul,ol{padding:0;list-style:none}
   .btn,.step,.seg__thumb,.rail button{transition-duration:.01ms}
   .statement .w{opacity:1}
 }
-.no-gl .stage__gl{display:none}
+.no-gl .stage__gl{opacity:0!important;visibility:hidden}
 .no-gl .stage.is-ready .stage__bg{opacity:1}
+
+/* Indicador de carga del 3D */
+.load{position:absolute;z-index:5;left:50%;bottom:calc(max(26px,env(safe-area-inset-bottom)) + 6px);transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:10px;color:var(--white);font-weight:600;font-size:13px;letter-spacing:.04em;text-shadow:0 1px 10px rgba(2,24,97,.6);transition:opacity .5s ease,visibility .5s;pointer-events:none;white-space:nowrap}
+.js .load{display:flex}
+.load.is-done{opacity:0;visibility:hidden}
+.load__bar{display:block;width:min(200px,56vw);height:3px;border-radius:3px;background:rgba(255,255,255,.28);overflow:hidden}
+.load__bar i{display:block;height:100%;background:var(--white);transform:scaleX(var(--p,0));transform-origin:left;transition:transform .35s ease}
+
+/* Versión sin WebGL: la imagen de cada producto ocupa el lugar del modelo */
+.fb{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .5s ease}
+.no-gl .fb{opacity:1;visibility:visible}
+.fb img{display:block;object-fit:contain;filter:drop-shadow(0 20px 18px rgba(0,4,30,.38))}
+.fb__line{position:absolute;right:3vw;bottom:9svh;width:min(62vw,880px);height:48svh;display:flex;align-items:flex-end;justify-content:center;transition:opacity .6s ease,transform .7s var(--ease-out)}
+.fb__line img{flex:1 1 0;min-width:0;max-height:100%;width:auto;height:auto;object-position:bottom}
+.fb__one{position:absolute;right:5vw;top:calc(var(--nav-h) + 5svh);bottom:9svh;width:min(42vw,520px);opacity:0;transition:opacity .5s ease}
+.fb__one img{position:absolute;inset:0;width:100%;height:100%;object-position:center bottom;opacity:0;transform:translate3d(0,16px,0) scale(.97);transition:opacity .5s ease,transform .7s var(--ease-out)}
+.fb__one img.on{opacity:1;transform:none}
+.fb[data-mode="one"] .fb__line{opacity:0;transform:translate3d(0,18px,0)}
+.fb[data-mode="one"] .fb__one{opacity:1}
+@media (max-width:980px){
+  .fb__line{left:3vw;right:3vw;width:auto;bottom:calc(30svh + env(safe-area-inset-bottom));height:24svh}
+  .fb__one{left:10vw;right:10vw;width:auto;top:calc(var(--nav-h) + 10px);bottom:calc(330px + env(safe-area-inset-bottom))}
+}
+
+/* Cajas: foto de reserva y aviso de carga */
+.cajas__fb{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hint[hidden]{display:none}
+.cajas__view.is-fb canvas{display:none}
+.cajas__view.is-fb .cajas__fb{display:block}
+.cajas__load{position:absolute;left:0;right:0;bottom:18px;text-align:center;font-weight:600;font-size:13px;letter-spacing:.04em;color:var(--cobalt);pointer-events:none}
+.cajas__load[hidden]{display:none}
 
 /* Pétalos, entradas y movimiento de fondo */
 #petals{position:fixed;inset:0;width:100%;height:100%;z-index:30;pointer-events:none}

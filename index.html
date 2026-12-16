@@ -15,7 +15,7 @@
 <link rel="icon" href="assets/logos/Nivara_monograma_color.svg" type="image/svg+xml">
 <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/img/fondo-1600.jpg" as="image">
-<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/styles.css?v=2">
 </head>
 <body>
 <!-- Dirección: marca de producto · paleta del brand book (Navy 60 / Cobalt 30 / Red 10) · Inter única familia ·
@@ -50,6 +50,11 @@
   <div class="stage__pin" id="pin">
     <img class="stage__bg" id="bg" src="assets/img/fondo-1600.jpg" alt="" width="1600" height="506">
     <canvas class="stage__gl" id="gl" aria-hidden="true"></canvas>
+    <div class="fb" id="fb" data-mode="line" aria-hidden="true">
+      <div class="fb__line"><img src="assets/img/p-cleanser.webp" alt="" width="220" height="330"><img src="assets/img/p-cream.webp" alt="" width="220" height="330"><img src="assets/img/p-serum.webp" alt="" width="220" height="330"><img src="assets/img/p-toner.webp" alt="" width="220" height="330"><img src="assets/img/p-hydra.webp" alt="" width="220" height="330"><img src="assets/img/p-night.webp" alt="" width="220" height="330"></div>
+      <div class="fb__one"><img class="on" src="assets/img/p-cleanser.webp" alt="" width="220" height="330"><img src="assets/img/p-cream.webp" alt="" width="220" height="330"><img src="assets/img/p-serum.webp" alt="" width="220" height="330"><img src="assets/img/p-toner.webp" alt="" width="220" height="330"><img src="assets/img/p-hydra.webp" alt="" width="220" height="330"><img src="assets/img/p-night.webp" alt="" width="220" height="330"></div>
+    </div>
+    <div class="load" id="load" role="status" aria-live="polite"><span class="load__bar"><i></i></span><span class="load__txt" id="load-txt">Cargando la gama 3D</span></div>
     <div class="stage__scrim" aria-hidden="true"></div>
 
     <div class="panel panel--hero" id="p-hero" data-enter>
@@ -162,6 +167,8 @@
     </div>
     <div class="cajas__view">
       <canvas id="gl2" aria-label="Cajas NIVARA escalonadas por tamaño, modelo 3D que se puede girar" role="img"></canvas>
+      <img class="cajas__fb" src="assets/img/cajas.webp" alt="Cajas NIVARA escalonadas por tamaño: navy, cobalto, rojo y azul claro" width="580" height="561" loading="lazy">
+      <p class="cajas__load" id="cajas-load">Cargando cajas 3D…</p>
     </div>
   </div>
 </section>
@@ -190,6 +197,6 @@
   </div>
 </footer>
 
-<script src="js/app.js" type="module"></script>
+<script src="js/app.js?v=2" type="module"></script>
 </body>
 </html>

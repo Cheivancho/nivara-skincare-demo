@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 /* =========================================================
    NIVARA · escenario 3D + scroll
@@ -160,7 +161,17 @@ seg.addEventListener('keydown', (e) => {
    3D común
    ========================================================= */
 function makeRenderer(canvas, alpha) {
-  const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha, powerPreference: 'high-performance' });
+  /* en móviles reales WebGL puede negar el contexto con MSAA o con "alto rendimiento": se reintenta con opciones más modestas */
+  const tries = [
+    { antialias: true, powerPreference: 'high-performance' },
+    { antialias: false, powerPreference: 'default' },
+    { antialias: false, powerPreference: 'low-power', precision: 'mediump' },
+  ];
+  let r = null, last;
+  for (const o of tries) {
+    try { r = new THREE.WebGLRenderer({ canvas, alpha, ...o }); if (r.getContext() && !r.getContext().isContextLost()) break; r.dispose(); r = null; } catch (e) { last = e; r = null; }
+  }
+  if (!r) throw last || new Error('Sin WebGL');
   r.outputColorSpace = THREE.SRGBColorSpace;
   r.toneMapping = THREE.NeutralToneMapping;
   r.toneMappingExposure = 1.0;
@@ -182,12 +193,12 @@ function makeEnv(renderer) {
   panel(0xff2a24, 3.2, 3.2, [4.6, 0.6, -3.0], 3.0); // rojo detrás
   panel(0x3f78ff, 3.6, 3.2, [-4.6, 0.4, -3.2], 3.4);// cobalto detrás
   panel(0x2c58e0, 5.0, 2.0, [0, -2.6, 2.0], 1.0);   // rebote del suelo
-  const rt = pm.fromScene(s, 0.035);
-  pm.dispose();
-  return rt.texture;
+  /* algunas GPU móviles no pueden renderizar a texturas de coma flotante: sin entorno, la escena sigue viéndose con las luces */
+  try { const rt = pm.fromScene(s, 0.035); pm.dispose(); return rt.texture; } catch (e) { console.warn('Entorno no disponible', e); try { pm.dispose(); } catch (_) {} return null; }
 }
 
-function addLights(scene) {
+function addLights(scene, noEnv) {
+  if (noEnv) { scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x1a2a80, 1.6)); }
   const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(-0.6, 0.9, 1.4); scene.add(key);
   const fill = new THREE.DirectionalLight(0xdfe8ff, 0.7); fill.position.set(1.2, 0.3, 1.0); scene.add(fill);
   const rimL = new THREE.DirectionalLight(0x6f9bff, 2.4); rimL.position.set(-1.0, 0.5, -0.9); scene.add(rimL);
@@ -195,9 +206,46 @@ function addLights(scene) {
 }
 
 const loader = new GLTFLoader();
+loader.setMeshoptDecoder(MeshoptDecoder);
 const modelCache = new Map();
-const loadModel = (file) => {
-  if (!modelCache.has(file)) modelCache.set(file, loader.loadAsync(MODELS + file));
+/* Descarga con progreso, tiempo límite y reintentos: en datos móviles lentos una petición puede quedarse colgada para siempre. */
+async function fetchBuffer(url, onProgress, timeout) {
+  const ctl = new AbortController();
+  let timer; const arm = () => { clearTimeout(timer); timer = setTimeout(() => ctl.abort(), timeout); }; arm();
+  try {
+    const res = await fetch(url, { signal: ctl.signal, cache: 'force-cache' });
+    if (!res.ok) throw new Error(res.status + ' ' + url);
+    const total = +res.headers.get('content-length') || 0;
+    if (!res.body || !res.body.getReader) { const b = await res.arrayBuffer(); onProgress && onProgress(1); return b; }
+    const rd = res.body.getReader(); const parts = []; let got = 0;
+    for (;;) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      parts.push(value); got += value.length;
+      arm();
+      if (onProgress && total) onProgress(Math.min(0.99, got / total));
+    }
+    const out = new Uint8Array(got); let o = 0; for (const c of parts) { out.set(c, o); o += c.length; }
+    onProgress && onProgress(1);
+    return out.buffer;
+  } finally { clearTimeout(timer); }
+}
+async function loadGlb(file, onProgress) {
+  let err;
+  for (let a = 0; a < 3; a++) {
+    try {
+      const buf = await fetchBuffer(MODELS + file, onProgress, a === 0 ? 25000 : 40000);
+      return await loader.parseAsync(buf, MODELS);
+    } catch (e) { err = e; onProgress && onProgress(0); await new Promise((r) => setTimeout(r, 600 * (a + 1))); }
+  }
+  throw err;
+}
+const loadModel = (file, onProgress) => {
+  if (!modelCache.has(file)) {
+    const p = loadGlb(file, onProgress);
+    p.catch(() => modelCache.delete(file)); // un fallo no queda en caché: se puede reintentar
+    modelCache.set(file, p);
+  }
   return modelCache.get(file);
 };
 
@@ -308,12 +356,12 @@ function makeBackdrop(tex, aspectTex) {
    Escenario principal
    ========================================================= */
 const PRODUCTS = [
-  { file: 'Gentle_Cleanser_dispensador.glb', x: -0.3125, h: 0.21, r: 0.042 },
-  { file: 'Barrier_Cream_tubo.glb', x: -0.1875, h: 0.16, r: 0.031 },
-  { file: 'Glow_Serum_gotero.glb', x: -0.0625, h: 0.158, r: 0.027 },
-  { file: 'Balance_Toner_frasco.glb', x: 0.0625, h: 0.146, r: 0.03 },
-  { file: 'Hydra_Mist_spray.glb', x: 0.1875, h: 0.21, r: 0.028 },
-  { file: 'Night_Cream_pote.glb', x: 0.3125, h: 0.076, r: 0.053 },
+  { file: 'Gentle_Cleanser_dispensador.glb', x: -0.3125, h: 0.21, r: 0.042, img: 'p-cleanser' },
+  { file: 'Barrier_Cream_tubo.glb', x: -0.1875, h: 0.16, r: 0.031, img: 'p-cream' },
+  { file: 'Glow_Serum_gotero.glb', x: -0.0625, h: 0.158, r: 0.027, img: 'p-serum' },
+  { file: 'Balance_Toner_frasco.glb', x: 0.0625, h: 0.146, r: 0.03, img: 'p-toner' },
+  { file: 'Hydra_Mist_spray.glb', x: 0.1875, h: 0.21, r: 0.028, img: 'p-hydra' },
+  { file: 'Night_Cream_pote.glb', x: 0.3125, h: 0.076, r: 0.053, img: 'p-night' },
 ];
 const panels = {
   hero: $('#p-hero'), range: $('#p-range'), prod: $$('.panel--prod'), rail: $('#rail'),
@@ -321,25 +369,99 @@ const panels = {
 const railBtns = $$('button', panels.rail);
 const scrimEl = $('.stage__scrim');
 
+const root = document.documentElement;
+const fbEl = $('#fb'), loadEl = $('#load'), loadTxt = $('#load-txt');
+const fbImgs = $$('.fb__one img', fbEl);
+let fallbackOn = false, glBroken = false, staticRaf = 0, lastScrollY = -1;
+
+const panelState = (el, a, y) => {
+  const ka = a.toFixed(3), ky = y.toFixed(1);
+  if (el._ka === ka && el._ky === ky) return;
+  el._ka = ka; el._ky = ky;
+  el.style.setProperty('--a', ka); el.style.setProperty('--y', ky + 'px');
+  el.classList.toggle('on', a > 0.02);
+  const h = a > 0.5 ? 'false' : 'true'; if (el._h !== h) { el._h = h; el.setAttribute('aria-hidden', h); }
+};
+/* textos, riel y velo según la posición del scroll (compartido por el escenario 3D y la versión sin WebGL) */
+function updatePanels(sv) {
+  const heroA = 1 - ramp(sv, 6, 34);
+  panelState(panels.hero, heroA, -ramp(sv, 6, 34) * 40);
+  const rA = ramp(sv, TL.hero + TL.pull - 20, TL.hero + TL.pull + 6) * (1 - ramp(sv, T0 - 8, T0 + 6));
+  panelState(panels.range, rA, (1 - rA) * 24);
+  let prodA = 0;
+  panels.prod.forEach((el, i) => {
+    const s = prodStart(i);
+    const a = ramp(sv, s + 30 * KP, s + 46 * KP) * (1 - ramp(sv, s + 82 * KP, s + 94 * KP));
+    prodA = Math.max(prodA, a);
+    panelState(el, a, (1 - ramp(sv, s + 30 * KP, s + 46 * KP)) * 28 - ramp(sv, s + 82 * KP, s + 94 * KP) * 20);
+  });
+  const railA = ramp(sv, T0 - 10, T0 + 12) * (1 - ramp(sv, prodStart(5) + 88 * KP, prodStart(5) + 96 * KP));
+  const kr = railA.toFixed(3);
+  if (panels.rail._k !== kr) { panels.rail._k = kr; panels.rail.style.setProperty('--ra', kr); panels.rail.style.setProperty('--ry', (1 - railA) * 18 + 'px'); }
+  panels.rail.classList.toggle('on', railA > 0.02);
+  /* el producto "actual" cambia a mitad del viaje entre un panel y el siguiente (coincide con lo que se ve) */
+  const cur = clamp(Math.floor((sv - T0 - 11) / TL.per), 0, 5);
+  if (railBtns._cur !== cur) {
+    if (railBtns._cur !== undefined && sv > T0 - 10 && window.__burst) window.__burst(IS_MOBILE ? 14 : 34);
+    railBtns._cur = cur; railBtns.forEach((b, i) => b.setAttribute('aria-current', i === cur ? 'true' : 'false'));
+    /* en pantallas estrechas el riel se desplaza: el botón activo siempre queda a la vista */
+    const rb = railBtns[cur], rl = panels.rail;
+    if (rl.scrollWidth > rl.clientWidth + 2) rl.scrollTo({ left: rb.offsetLeft - (rl.clientWidth - rb.offsetWidth) / 2, behavior: reduce || !rl._seen ? 'auto' : 'smooth' });
+    rl._seen = true;
+  }
+  const ksc = Math.max(heroA, prodA).toFixed(3);
+  if (scrimEl._k !== ksc) { scrimEl._k = ksc; scrimEl.style.setProperty('--scrim', ksc); }
+  return cur;
+}
+
+/* Versión sin WebGL (o mientras el 3D carga muy lento / se pierde el contexto): mismas pantallas y mismo scroll,
+   con la imagen de cada producto en lugar del modelo. Nunca queda un hueco vacío. */
+function staticFrame() {
+  if (!fallbackOn) { staticRaf = 0; return; }
+  staticRaf = requestAnimationFrame(staticFrame);
+  const sv = clamp(((scrollY - stageTop()) / vhPx()) * 100, 0, TOTAL);
+  const cur = updatePanels(sv);
+  const one = sv > T0 - 6 && sv < prodStart(5) + TL.per - 6;
+  const mode = one ? 'one' : 'line';
+  if (fbEl.dataset.mode !== mode) fbEl.dataset.mode = mode;
+  if (fbEl._cur !== cur) { fbEl._cur = cur; fbImgs.forEach((im, i) => im.classList.toggle('on', i === cur)); }
+  if (scrollY !== lastScrollY) { lastScrollY = scrollY; updateHeader(); updateStatement(); }
+}
+function setFallback(on) {
+  if (on === fallbackOn) return;
+  fallbackOn = on;
+  root.classList.toggle('no-gl', on);
+  if (on) {
+    stageEl.classList.add('is-ready'); loadEl.classList.add('is-done');
+    if (!staticRaf) staticRaf = requestAnimationFrame(staticFrame);
+  }
+}
+
 async function initStage() {
   const canvas = $('#gl');
+  let revealed = false;
+  /* red muy lenta: tras unos segundos se muestra la versión con imágenes y el 3D entra solo cuando llega */
+  setTimeout(() => { if (!revealed && !glBroken) setFallback(true); }, Math.max(1500, 9000 - performance.now()));
   let renderer;
-  try { renderer = makeRenderer(canvas, false); } catch (e) { return fail(); }
-  if (!renderer.getContext()) return fail();
-  function fail() { document.documentElement.classList.add('no-gl'); stageEl.classList.add('is-ready'); stageEl.style.setProperty('--stage-h', '100svh'); return; }
+  try { renderer = makeRenderer(canvas, false); } catch (e) { console.warn('WebGL no disponible', e); glBroken = true; return setFallback(true); }
 
   const scene = new THREE.Scene();
   const VFOV = 13.6;
   const camera = new THREE.PerspectiveCamera(VFOV, 1, 0.05, 40);
-  scene.environment = makeEnv(renderer);
-  addLights(scene);
+  const envTex = makeEnv(renderer);
+  scene.environment = envTex;
+  addLights(scene, !envTex);
+  /* si un shader no compila en esta GPU, el 3D se abandona y se queda la versión con imágenes */
+  renderer.debug.onShaderError = () => { glBroken = true; setFallback(true); };
 
   const texLoader = new THREE.TextureLoader();
-  const bgTex = await texLoader.loadAsync('assets/img/fondo-wide.jpg');
+  let bgTex;
+  try { bgTex = await texLoader.loadAsync('assets/img/fondo-wide.jpg'); }
+  catch (e) { try { bgTex = await texLoader.loadAsync('assets/img/fondo-1600.jpg'); } catch (e2) { bgTex = new THREE.DataTexture(new Uint8Array([2, 24, 97, 255]), 1, 1); bgTex.needsUpdate = true; } }
   bgTex.colorSpace = THREE.SRGBColorSpace; bgTex.wrapS = bgTex.wrapT = THREE.MirroredRepeatWrapping;
   /* sin mipmaps: en WebKit (iPhone) generarlos para esta imagen de 2560 px dejaba el fondo negro */
   bgTex.generateMipmaps = false; bgTex.minFilter = bgTex.magFilter = THREE.LinearFilter;
-  const ASPECT_TEX = bgTex.image.width / bgTex.image.height;
+  const ASPECT_TEX = bgTex.image && bgTex.image.width ? bgTex.image.width / bgTex.image.height : 2.5;
   const backdrop = makeBackdrop(bgTex, ASPECT_TEX);
   scene.add(backdrop);
   /* fondo animado: bucle renderizado desde el .blend del fondo (los pétalos se mecen de verdad).
@@ -376,21 +498,71 @@ async function initStage() {
   }
 
   const range = new THREE.Group(); scene.add(range);
-  const items = [];
-  const gltfs = await Promise.all(PRODUCTS.map((p) => loadModel(p.file)));
-  PRODUCTS.forEach((p, i) => {
-    const g = new THREE.Group();
-    const model = gltfs[i].scene.clone(true);
-    tuneMaterials(model);
-    g.add(model);
-    g.position.x = p.x;
-    const spin = new THREE.Group(); spin.add(g); // spin gira sobre el eje del producto
-    const holder = new THREE.Group(); holder.position.x = p.x; g.position.x = 0; holder.add(spin);
-    const mir = mirrorOf(model); spin.add(mir);
-    holder.add(shadowPlane(p.r));
-    range.add(holder);
-    items.push({ holder, spin, rot: 0, ...p });
+  const items = PRODUCTS.map((p) => {
+    const holder = new THREE.Group(); holder.position.x = p.x; holder.visible = false;
+    const spin = new THREE.Group(); holder.add(spin); range.add(holder);
+    return { holder, spin, rot: 0, loaded: false, born: 0, ...p };
   });
+  const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+  const place = (it, gltf) => {
+    const g = new THREE.Group();
+    const model = gltf.scene.clone(true);
+    tuneMaterials(model);
+    g.add(model); it.spin.add(g); it.spin.add(mirrorOf(model)); it.holder.add(shadowPlane(it.r));
+  };
+  /* si un modelo no se puede cargar o leer, esa pieza se dibuja con su imagen en el mismo sitio y tamaño */
+  const placeSprite = (it) => new Promise((resolve) => {
+    const img = new Image();
+    img.onerror = () => resolve();
+    img.onload = () => {
+      const w = img.naturalWidth, h = img.naturalHeight;
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+      const d = g.getImageData(0, 0, w, h).data;
+      let x0 = w, x1 = 0, y0 = h, y1 = 0;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      if (x1 <= x0 || y1 <= y0) return resolve();
+      const bh = y1 - y0 + 1, ph = it.h * (h / bh), pw = ph * (w / h);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, depthWrite: false }));
+      m.position.set(-(((x0 + x1) / 2) / w - 0.5) * pw, -((h - 1 - y1) / h) * ph + ph / 2, 0);
+      it.spin.add(m); it.holder.add(shadowPlane(it.r)); it.sprite = true;
+      resolve();
+    };
+    img.src = 'assets/img/' + it.img + '.webp';
+  });
+  const prog = items.map(() => 0);
+  const setProg = () => {
+    const v = prog.reduce((a, b) => a + b, 0) / prog.length;
+    loadEl.style.setProperty('--p', v.toFixed(3));
+    loadTxt.textContent = 'Cargando la gama 3D · ' + Math.round(v * 100) + ' %';
+  };
+  setProg();
+  const loadItem = async (i) => {
+    const it = items[i];
+    try { place(it, await loadModel(it.file, (v) => { prog[i] = v * 0.95; setProg(); })); }
+    catch (e) { console.warn('Modelo no disponible: ' + it.file, e); await placeSprite(it); }
+    it.loaded = true; it.born = performance.now(); it.holder.visible = true; prog[i] = 1; setProg();
+  };
+
+  async function reveal() {
+    if (revealed) return; revealed = true;
+    /* los shaders se compilan ahora, con el indicador de carga a la vista, y no en el primer fotograma */
+    await delay(30);
+    try { renderer.compile(scene, camera); } catch (e) { /* se compila al pintar */ }
+    if (glBroken) return;
+    setFallback(false);
+    stageEl.classList.add('is-ready'); loadEl.classList.add('is-done');
+    startVideo();
+    if (window.__nivara) window.__nivara.ready = true;
+  }
+  const first = loadItem(0);
+  first.then(reveal);
+  (async () => {
+    await Promise.race([first, delay(2500)]);
+    const queue = [1, 2, 3, 4, 5]; const CONC = IS_MOBILE ? 2 : 3;
+    await Promise.all(Array.from({ length: CONC }, async () => { while (queue.length) await loadItem(queue.shift()); }));
+  })();
 
   let W = 0, H = 0;
   /* --- poses de cámara --- */
@@ -442,8 +614,8 @@ async function initStage() {
   }
   resize(); addEventListener('resize', () => { resize(); });
   /* iOS puede soltar el contexto WebGL si falta memoria: se vuelve a la imagen y se recupera sola */
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); document.documentElement.classList.add('no-gl'); });
-  canvas.addEventListener('webglcontextrestored', () => { document.documentElement.classList.remove('no-gl'); rW = -1; resize(); });
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); setFallback(true); });
+  canvas.addEventListener('webglcontextrestored', () => { rW = -1; resize(); if (revealed && !glBroken) setFallback(false); });
 
   /* --- bucle --- */
   const state = { tx: 0, ty: 0, h: 0.34, ox: 0, oy: 0, minW: 0, init: false };
@@ -452,18 +624,10 @@ async function initStage() {
   let last = performance.now(); let visible = true; let lastY = -1; const perf = { n: 0, sum: 0, warm: 0 };
   new IntersectionObserver((en) => { visible = en[0].isIntersecting; }, { rootMargin: '100px' }).observe(stageEl);
 
-  const panelState = (el, a, y) => {
-    const ka = a.toFixed(3), ky = y.toFixed(1);
-    if (el._ka === ka && el._ky === ky) return;
-    el._ka = ka; el._ky = ky;
-    el.style.setProperty('--a', ka); el.style.setProperty('--y', ky + 'px');
-    el.classList.toggle('on', a > 0.02);
-    const h = a > 0.5 ? 'false' : 'true'; if (el._h !== h) { el._h = h; el.setAttribute('aria-hidden', h); }
-  };
-
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (fallbackOn) { last = now; return; }
     if (!visible) { if (vid && !vid.paused) vid.pause(); updateHeader(); return; }
     if (vid && vidOn && vid.paused) vid.play().catch(() => {});
     /* calidad adaptativa: si los fotogramas tardan, baja la resolución del canvas */
@@ -507,44 +671,16 @@ async function initStage() {
       if (reduce) target = -0.12;
       it.rot = lerp(it.rot, target, 1 - Math.exp(-dt * 5));
       it.spin.rotation.y = it.rot;
+      if (it.born && now - it.born < 900) { const k = ease(clamp((now - it.born) / 900)); it.holder.scale.setScalar(0.9 + 0.1 * k); } else if (it.born) { it.holder.scale.setScalar(1); it.born = 0; }
     });
 
-    /* paneles */
-    const heroA = 1 - ramp(sv, 6, 34);
-    panelState(panels.hero, heroA, -ramp(sv, 6, 34) * 40);
-    const rA = ramp(sv, TL.hero + TL.pull - 20, TL.hero + TL.pull + 6) * (1 - ramp(sv, T0 - 8, T0 + 6));
-    panelState(panels.range, rA, (1 - rA) * 24);
-    let prodA = 0;
-    panels.prod.forEach((el, i) => {
-      const s = prodStart(i);
-      const a = ramp(sv, s + 30 * KP, s + 46 * KP) * (1 - ramp(sv, s + 82 * KP, s + 94 * KP));
-      prodA = Math.max(prodA, a);
-      panelState(el, a, (1 - ramp(sv, s + 30 * KP, s + 46 * KP)) * 28 - ramp(sv, s + 82 * KP, s + 94 * KP) * 20);
-    });
-    const railA = ramp(sv, T0 - 10, T0 + 12) * (1 - ramp(sv, prodStart(5) + 88 * KP, prodStart(5) + 96 * KP));
-    const kr = railA.toFixed(3);
-    if (panels.rail._k !== kr) { panels.rail._k = kr; panels.rail.style.setProperty('--ra', kr); panels.rail.style.setProperty('--ry', (1 - railA) * 18 + 'px'); }
-    panels.rail.classList.toggle('on', railA > 0.02);
-    /* el producto "actual" cambia a mitad del viaje entre un panel y el siguiente (coincide con lo que se ve) */
-    const cur = clamp(Math.floor((sv - T0 - 11) / TL.per), 0, 5);
-    if (railBtns._cur !== cur) {
-      if (railBtns._cur !== undefined && sv > T0 - 10 && window.__burst) window.__burst(IS_MOBILE ? 14 : 34);
-      railBtns._cur = cur; railBtns.forEach((b, i) => b.setAttribute('aria-current', i === cur ? 'true' : 'false'));
-      /* en pantallas estrechas el riel se desplaza: el botón activo siempre queda a la vista */
-      const rb = railBtns[cur], rl = panels.rail;
-      if (rl.scrollWidth > rl.clientWidth + 2) rl.scrollTo({ left: rb.offsetLeft - (rl.clientWidth - rb.offsetWidth) / 2, behavior: reduce || !rl._seen ? 'auto' : 'smooth' });
-      rl._seen = true;
-    }
-    const ksc = Math.max(heroA, prodA).toFixed(3);
-    if (scrimEl._k !== ksc) { scrimEl._k = ksc; scrimEl.style.setProperty('--scrim', ksc); }
+    updatePanels(sv);
 
     renderer.render(scene, camera);
     if (scrollY !== lastY) { lastY = scrollY; updateHeader(); updateStatement(); }
   }
   requestAnimationFrame(frame);
-  stageEl.classList.add('is-ready');
-  startVideo();
-  window.__nivara = { camera, state, items, TL, TOTAL, ready: true, renderer, scene, backdrop };
+  window.__nivara = { camera, state, items, TL, TOTAL, ready: revealed, renderer, scene, backdrop };
 }
 
 /* =========================================================
@@ -555,14 +691,23 @@ const BOXES = [
   { file: 'Caja_escalonada_4.glb' }, { file: 'Caja_escalonada_2.glb' },
 ];
 async function initBoxes() {
-  const canvas = $('#gl2');
+  const canvas = $('#gl2'); const view = canvas.parentElement; const hint = $('#hint');
+  const note = $('#cajas-load');
+  /* sin WebGL o sin modelos: se muestra la foto de las cajas en lugar de un hueco */
+  const toFallback = () => { view.classList.add('is-fb'); if (note) note.hidden = true; if (hint) hint.hidden = true; };
   let renderer;
-  try { renderer = makeRenderer(canvas, true); } catch (e) { return; }
+  try { renderer = makeRenderer(canvas, true); } catch (e) { console.warn('Cajas sin WebGL', e); return toFallback(); }
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); toFallback(); });
+  canvas.addEventListener('webglcontextrestored', () => { view.classList.remove('is-fb'); if (hint) hint.hidden = false; });
+  renderer.debug.onShaderError = toFallback;
   const scene = new THREE.Scene();
-  scene.environment = makeEnv(renderer);
-  addLights(scene);
+  const envTex = makeEnv(renderer);
+  scene.environment = envTex;
+  addLights(scene, !envTex);
   const camera = new THREE.PerspectiveCamera(15, 1, 0.05, 30);
-  const gltfs = await Promise.all(BOXES.map((b) => loadModel(b.file)));
+  let gltfs;
+  try { gltfs = await Promise.all(BOXES.map((b) => loadModel(b.file))); } catch (e) { console.warn('Cajas no disponibles', e); return toFallback(); }
+  if (note) note.hidden = true;
   const group = new THREE.Group(); scene.add(group);
   const gap = 0.098; const n = BOXES.length;
   gltfs.forEach((g, i) => {
@@ -587,7 +732,6 @@ async function initBoxes() {
   resize(); addEventListener('resize', resize);
 
   let rot = -0.45, vel = 0, drag = false, lastX = 0, touched = false, visible = false, auto = 0;
-  const hint = $('#hint');
   canvas.addEventListener('pointerdown', (e) => { drag = true; lastX = e.clientX; touched = true; canvas.setPointerCapture(e.pointerId); hint.classList.add('is-gone'); });
   canvas.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - lastX; lastX = e.clientX; vel = dx * 0.008; rot += vel; });
   const up = () => { drag = false; };
@@ -610,8 +754,8 @@ async function initBoxes() {
 /* ---------------- Arranque ---------------- */
 updateHeader();
 addEventListener('scroll', updateHeader, { passive: true });
-initStage().catch((e) => { console.error(e); document.documentElement.classList.add('no-gl'); stageEl.classList.add('is-ready'); stageEl.style.setProperty('--stage-h', '100svh'); });
-const boxIO = new IntersectionObserver((en) => { if (en[0].isIntersecting) { boxIO.disconnect(); initBoxes().catch(console.error); } }, { rootMargin: '600px' });
+initStage().catch((e) => { console.error(e); glBroken = true; setFallback(true); });
+const boxIO = new IntersectionObserver((en) => { if (en[0].isIntersecting) { boxIO.disconnect(); initBoxes().catch((e) => { console.error(e); const v = $('#gl2').parentElement; v.classList.add('is-fb'); }); } }, { rootMargin: '600px' });
 boxIO.observe($('#cajas'));
 
 
