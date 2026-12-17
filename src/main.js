@@ -762,7 +762,7 @@ boxIO.observe($('#cajas'));
 /* =========================================================
    Pétalos que cruzan la página al hacer scroll
    ========================================================= */
-function initPetals() {
+function initPetals2D() {
   if (reduce) return;
   const cv = document.createElement('canvas');
   cv.id = 'petals'; cv.setAttribute('aria-hidden', 'true');
@@ -831,6 +831,147 @@ function initPetals() {
     }
   };
   requestAnimationFrame(loop);
+}
+
+/* =========================================================
+   Pétalos 3D reales (WebGL): malla curva con grosor, sombreado y translucidez,
+   giran en los 3 ejes con perspectiva. Si no hay WebGL se usa la versión 2D.
+   ========================================================= */
+function makePetalGeometry() {
+  const NU = 12, NV = 6, TH = 0.014;
+  const grid = [], uvt = [];
+  for (let i = 0; i <= NU; i++) {
+    const t = i / NU;
+    const w = Math.pow(Math.sin(Math.PI * Math.pow(t, 0.72)), 0.8) * 0.5;      /* contorno: base estrecha, panza, punta suave */
+    for (let j = 0; j <= NV; j++) {
+      const s = (j / NV) * 2 - 1;
+      const x = s * w;
+      const y = t - 0.5;
+      const z = 0.2 * s * s * (w / 0.5) * (1 - 0.5 * t) + 0.22 * t * t - 0.05 * Math.sin(t * Math.PI) * 0; /* copa transversal + curvatura hacia la punta */
+      grid.push(x, y, z); uvt.push(t, s);
+    }
+  }
+  const idx = [];
+  const at = (i, j) => i * (NV + 1) + j;
+  for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) { const a = at(i, j), b = at(i, j + 1), c = at(i + 1, j), d = at(i + 1, j + 1); idx.push(a, c, b, b, c, d); }
+  /* normales de la superficie media */
+  const g0 = new THREE.BufferGeometry();
+  g0.setAttribute('position', new THREE.Float32BufferAttribute(grid, 3)); g0.setIndex(idx); g0.computeVertexNormals();
+  const n0 = g0.getAttribute('normal').array;
+  const n = grid.length / 3;
+  const pos = [], col = [], ind = [];
+  const shade = (k) => { const t = uvt[k * 2], s = Math.abs(uvt[k * 2 + 1]); return 0.74 + 0.26 * Math.min(1, 0.55 * t + 0.9 * s * s); }; /* más claro hacia el borde y la punta: luz que atraviesa */
+  const push = (k, sgn) => { pos.push(grid[k * 3] + n0[k * 3] * TH * sgn, grid[k * 3 + 1] + n0[k * 3 + 1] * TH * sgn, grid[k * 3 + 2] + n0[k * 3 + 2] * TH * sgn); const c = shade(k); col.push(c, c, c); };
+  for (let k = 0; k < n; k++) push(k, 1);          /* cara superior */
+  for (let k = 0; k < n; k++) push(k, -1);         /* cara inferior */
+  for (let q = 0; q < idx.length; q += 3) { ind.push(idx[q], idx[q + 1], idx[q + 2]); ind.push(n + idx[q], n + idx[q + 2], n + idx[q + 1]); }
+  /* canto con grosor: bordes laterales */
+  let base = 2 * n;
+  for (const j of [0, NV]) {
+    for (let i = 0; i <= NU; i++) { const k = at(i, j); for (const sgn of [1, -1]) { pos.push(grid[k * 3] + n0[k * 3] * TH * sgn, grid[k * 3 + 1] + n0[k * 3 + 1] * TH * sgn, grid[k * 3 + 2] + n0[k * 3 + 2] * TH * sgn); col.push(1, 1, 1); } }
+    for (let i = 0; i < NU; i++) { const a = base + i * 2, b = a + 1, c = a + 2, d = a + 3; if (j === 0) ind.push(a, b, c, c, b, d); else ind.push(a, c, b, b, c, d); }
+    base += (NU + 1) * 2;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(ind); geo.computeVertexNormals();
+  return geo;
+}
+
+function initPetals3D() {
+  const SM = Math.min(innerWidth, innerHeight) < 700;
+  const cv = document.createElement('canvas');
+  cv.id = 'petals'; cv.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(cv);
+  let renderer;
+  try { renderer = makeRenderer(cv, true); } catch (e) { cv.remove(); throw e; }
+  renderer.setClearColor(0x000000, 0);
+  renderer.toneMapping = THREE.NoToneMapping;
+  const scene = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(32, 1, 10, 6000);
+  /* luces: ambiente suave + luz principal + contraluz que hace "brillar" el pétalo por detrás */
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8aa2e0, 1.35));
+  const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(-0.6, 0.9, 1); scene.add(key);
+  const back = new THREE.DirectionalLight(0xbcd0ff, 1.1); back.position.set(0.7, -0.4, -1); scene.add(back);
+  const geo = makePetalGeometry();
+  const REDS = [0xde1110, 0xe8483f, 0xc20f18], BLUES = [0x255dce, 0x4a82ea, 0x1a45a8];
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const mkMat = (hex) => {
+    const c = new THREE.Color(hex);
+    return new THREE.MeshPhysicalMaterial({ color: c, vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.9, roughness: 0.42, metalness: 0,
+      sheen: 1, sheenRoughness: 0.45, sheenColor: c.clone().lerp(new THREE.Color(0xffffff), 0.55), emissive: c.clone().multiplyScalar(0.22), clearcoat: 0.25, clearcoatRoughness: 0.5 });
+  };
+  const meshes = [];
+  const newMesh = () => { const m = new THREE.Mesh(geo, mkMat(Math.random() < 0.5 ? REDS[(Math.random() * 3) | 0] : BLUES[(Math.random() * 3) | 0])); m.visible = false; m.frustumCulled = false; scene.add(m); meshes.push(m); return m; };
+  const pool = [];
+  const take = () => { const m = pool.pop() || newMesh(); m.visible = true; return m; };
+  const give = (m) => { m.visible = false; pool.push(m); };
+
+  const N = SM ? 6 : 15, SZ = SM ? 0.34 : 0.6, AL = SM ? 0.46 : 0.85;
+  let W = 0, H = 0;
+  const size = () => {
+    if (W === innerWidth && H === innerHeight) return;
+    W = innerWidth; H = innerHeight;
+    const d = Math.min(devicePixelRatio || 1, SM ? 1 : 1.5);
+    renderer.setPixelRatio(d); renderer.setSize(W, H, false);
+    cam.aspect = W / H; cam.position.set(0, 0, (H / 2) / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2))); cam.updateProjectionMatrix();
+  };
+  size(); addEventListener('resize', size);
+  const place = (p) => { p.m.position.set(p.x - W / 2, H / 2 - p.y, (p.d - 0.65) * 260); p.m.rotation.set(p.rx, p.ry, p.rz); };
+  const P = Array.from({ length: N }, () => {
+    const d = rnd(0.3, 1);
+    const p = { m: take(), x: rnd(0, 1) * innerWidth, y: rnd(-0.1, 1.1) * innerHeight, d, rx: rnd(0, 6.28), ry: rnd(0, 6.28), rz: rnd(0, 6.28),
+      wx: rnd(-0.9, 0.9), wy: rnd(-1.0, 1.0), wz: rnd(-0.6, 0.6), ph: rnd(0, 6.28), fl: rnd(0.8, 1.8), sw: rnd(0.4, 1) };
+    p.sz = (50 + 80 * d) * SZ; p.m.scale.setScalar(p.sz); p.m.material.opacity = (0.55 + 0.4 * d) * AL; return p;
+  });
+  const B = []; let lastBurst = 0, dirB = 1;
+  window.__burst = (n = 30) => {
+    const t = performance.now(); if (t - lastBurst < 1200) return; lastBurst = t;
+    dirB = -dirB;
+    for (let i = 0; i < n && B.length < (SM ? 24 : 90); i++) {
+      const dep = rnd(0.35, 1);
+      const m = take(); const sz = (60 + 90 * dep) * SZ; m.scale.setScalar(sz); m.material.opacity = (0.75 + 0.25 * dep) * AL;
+      B.push({ m, x: dirB > 0 ? rnd(-260, -30) : W + rnd(30, 260), y: rnd(-0.05, 0.9) * H, vx: dirB * rnd(480, 860) * (0.6 + dep * 0.5), vy: rnd(-90, 150), d: dep,
+        rx: rnd(0, 6.28), ry: rnd(0, 6.28), rz: rnd(0, 6.28), wx: rnd(-2.6, 2.6), wy: rnd(-3, 3), wz: rnd(-2, 2), ph: rnd(0, 6.28), t0: t + rnd(0, 700) });
+      m.visible = false;
+    }
+  };
+  let lastY = scrollY, vel = 0, last = performance.now(), lost = false;
+  cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; });
+  cv.addEventListener('webglcontextrestored', () => { lost = false; });
+  const loop = (now) => {
+    requestAnimationFrame(loop);
+    if (document.hidden || lost) { last = now; return; }
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const dy = scrollY - lastY; lastY = scrollY;
+    vel += (Math.max(-90, Math.min(90, dy)) - vel) * Math.min(1, dt * 9);
+    for (const p of P) {
+      p.ph += dt * p.fl;
+      p.y += (16 * p.d + 4) * dt - vel * p.d * 0.55;
+      p.x += Math.sin(p.ph) * 22 * p.sw * dt * p.d + vel * 0.12 * p.d * Math.sin(p.ph * 0.7);
+      p.rx += (p.wx + vel * 0.012 * p.d) * dt; p.ry += (p.wy + Math.sin(p.ph) * 0.35) * dt; p.rz += (p.wz + vel * 0.02 * p.d) * dt;
+      if (p.y > H + 70) { p.y = -70; p.x = rnd(0, W); } else if (p.y < -70) { p.y = H + 70; p.x = rnd(0, W); }
+      if (p.x < -70) p.x = W + 60; else if (p.x > W + 70) p.x = -60;
+      place({ ...p, m: p.m });
+    }
+    const tn = performance.now();
+    for (let i = B.length - 1; i >= 0; i--) {
+      const p = B[i]; if (tn < p.t0) continue; p.m.visible = true;
+      p.ph += dt * 2.6; p.x += p.vx * dt; p.y += (p.vy + Math.sin(p.ph) * 60) * dt; p.vy += 35 * dt;
+      p.rx += p.wx * dt; p.ry += p.wy * dt; p.rz += p.wz * dt;
+      if (p.x < -340 || p.x > W + 340 || p.y > H + 140) { give(p.m); B.splice(i, 1); continue; }
+      place(p);
+    }
+    renderer.render(scene, cam);
+  };
+  requestAnimationFrame(loop);
+  window.__petalsMode = '3d';
+}
+
+function initPetals() {
+  if (reduce) return;
+  try { initPetals3D(); } catch (e) { console.warn('Pétalos 3D no disponibles, uso 2D', e); window.__petalsMode = '2d'; initPetals2D(); }
 }
 
 /* Entradas por scroll */
