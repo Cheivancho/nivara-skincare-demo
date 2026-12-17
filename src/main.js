@@ -686,37 +686,94 @@ async function initStage() {
 /* =========================================================
    Visor de cajas
    ========================================================= */
+const MM = 0.001;
+/* Medidas reales en mm (ancho × fondo × alto). Caja = envase + 3 mm por lado y +6 mm en alto. Orden = orden de la gama. */
 const BOXES = [
-  { file: 'Caja_escalonada_5.glb' }, { file: 'Caja_escalonada_3.glb' }, { file: 'Caja_escalonada_1.glb' },
-  { file: 'Caja_escalonada_4.glb' }, { file: 'Caja_escalonada_2.glb' },
+  { box: 'Caja_Gentle_Cleanser.glb', pfile: 'Gentle_Cleanser_dispensador.glb', w: 90 },
+  { box: 'Caja_Barrier_Cream.glb', pfile: 'Barrier_Cream_tubo.glb', w: 68 },
+  { box: 'Caja_Glow_Serum.glb', pfile: 'Glow_Serum_gotero.glb', w: 60 },
+  { box: 'Caja_Balance_Toner.glb', pfile: 'Balance_Toner_frasco.glb', w: 66 },
+  { box: 'Caja_Hydra_Mist.glb', pfile: 'Hydra_Mist_spray.glb', w: 62 },
+  { box: 'Caja_Night_Cream.glb', pfile: 'Night_Cream_pote.glb', w: 112 },
 ];
 async function initBoxes() {
   const canvas = $('#gl2'); const view = canvas.parentElement; const hint = $('#hint');
-  const note = $('#cajas-load');
+  const note = $('#cajas-load'); const fitBtn = $('#fit');
   /* sin WebGL o sin modelos: se muestra la foto de las cajas en lugar de un hueco */
-  const toFallback = () => { view.classList.add('is-fb'); if (note) note.hidden = true; if (hint) hint.hidden = true; };
+  const toFallback = () => { view.classList.add('is-fb'); if (note) note.hidden = true; if (hint) hint.hidden = true; if (fitBtn) fitBtn.hidden = true; };
   let renderer;
   try { renderer = makeRenderer(canvas, true); } catch (e) { console.warn('Cajas sin WebGL', e); return toFallback(); }
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); toFallback(); });
-  canvas.addEventListener('webglcontextrestored', () => { view.classList.remove('is-fb'); if (hint) hint.hidden = false; });
+  canvas.addEventListener('webglcontextrestored', () => { view.classList.remove('is-fb'); if (hint) hint.hidden = false; if (fitBtn) fitBtn.hidden = false; });
   renderer.debug.onShaderError = toFallback;
   const scene = new THREE.Scene();
   const envTex = makeEnv(renderer);
   scene.environment = envTex;
   addLights(scene, !envTex);
   const camera = new THREE.PerspectiveCamera(15, 1, 0.05, 30);
-  let gltfs;
-  try { gltfs = await Promise.all(BOXES.map((b) => loadModel(b.file))); } catch (e) { console.warn('Cajas no disponibles', e); return toFallback(); }
-  if (note) note.hidden = true;
   const group = new THREE.Group(); scene.add(group);
-  const gap = 0.098; const n = BOXES.length;
-  gltfs.forEach((g, i) => {
-    const model = g.scene.clone(true); tuneMaterials(model);
-    const b = sizeOf(model); const w = b.max.x - b.min.x;
-    const holder = new THREE.Group(); holder.position.x = (i - (n - 1) / 2) * gap; holder.add(model);
-    holder.add(mirrorOf(model)); holder.add(shadowPlane(w * 0.62));
-    group.add(holder);
-  });
+  /* fila a escala real: separación de 16 mm entre cajas, centrada */
+  const GAP = 16 * MM; const n = BOXES.length;
+  const total = BOXES.reduce((a, b) => a + b.w * MM, 0) + GAP * (n - 1);
+  let cursor = -total / 2;
+  const slots = BOXES.map((b) => { const w = b.w * MM; const holder = new THREE.Group(); holder.position.x = cursor + w / 2; cursor += w + GAP; group.add(holder); return { ...b, holder, mats: [], prod: null }; });
+  const setNote = (txt) => { if (note) note.textContent = txt; };
+  /* las cajas se cargan de una en una, con el avance a la vista */
+  let loaded = 0;
+  for (let i = 0; i < n; i++) {
+    const s = slots[i];
+    try {
+      setNote('Cargando cajas 3D · ' + loaded + '/' + n);
+      const g = await loadModel(s.box, (v) => setNote('Cargando cajas 3D · ' + loaded + '/' + n + ' · ' + Math.round(v * 100) + ' %'));
+      const model = g.scene.clone(true); tuneMaterials(model);
+      model.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); s.mats.push(o.material); } });
+      s.holder.add(model); s.holder.add(mirrorOf(model)); s.holder.add(shadowPlane(s.w * MM * 0.62));
+      loaded++;
+    } catch (e) { console.warn('Caja no disponible: ' + s.box, e); return toFallback(); }
+  }
+  if (note) note.hidden = true;
+  if (fitBtn) fitBtn.disabled = false;
+
+  /* "Ver el envase dentro": la caja se vuelve translúcida y se muestra el envase a escala 1:1 en su interior */
+  let gt = 0, gk = 0, prodState = 0; // prodState: 0 sin cargar, 1 cargando, 2 listo
+  async function loadProducts() {
+    prodState = 1; let k = 0;
+    for (const s of slots) {
+      try {
+        const g = await loadModel(s.pfile);
+        const m = g.scene.clone(true); tuneMaterials(m); m.visible = false; s.holder.add(m); s.prod = m;
+      } catch (e) { console.warn('Envase no disponible: ' + s.pfile, e); }
+      k++; if (fitBtn) fitBtn.dataset.progress = k;
+    }
+    prodState = 2;
+  }
+  async function setFit(on) {
+    if (on && prodState === 0) {
+      fitBtn.disabled = true; const t0 = fitBtn.textContent; fitBtn.textContent = 'Cargando envases…';
+      await loadProducts(); fitBtn.disabled = false; fitBtn.textContent = t0;
+    }
+    if (prodState === 1) return;
+    gt = on ? 1 : 0;
+    if (fitBtn) { fitBtn.setAttribute('aria-pressed', String(on)); fitBtn.textContent = on ? 'Ocultar el envase' : 'Ver el envase dentro'; }
+    if (on) slots.forEach((s) => { if (s.prod) s.prod.visible = true; });
+  }
+  if (fitBtn) fitBtn.addEventListener('click', () => setFit(gt < 0.5));
+  let lastGhost = -1;
+  function applyGhost() {
+    const q = Math.round(gk * 100);
+    if (q === lastGhost) return; lastGhost = q;
+    slots.forEach((s) => {
+      s.mats.forEach((m) => {
+        const ghost = gk > 0.01;
+        if (m.transparent !== ghost) { m.transparent = ghost; m.needsUpdate = true; }
+        const side = ghost ? THREE.DoubleSide : THREE.FrontSide;
+        if (m.side !== side) { m.side = side; m.needsUpdate = true; }
+        m.opacity = 1 - 0.86 * gk; m.depthWrite = gk < 0.5;
+      });
+      if (s.prod && gk <= 0.01 && gt === 0) s.prod.visible = false;
+    });
+  }
+
   let W = 0, H = 0, quality = 1;
   function resize() {
     const dpr = Math.min(devicePixelRatio || 1, IS_MOBILE ? 1.5 : 2);
@@ -725,9 +782,9 @@ async function initBoxes() {
     W = nW; H = nH; renderer.setPixelRatio(dpr); renderer.setSize(W, H, false);
     camera.aspect = W / H; camera.updateProjectionMatrix();
     const tanH = Math.tan((15 * Math.PI) / 360);
-    const needW = 0.54, needH = 0.36;
+    const needW = total + 0.05, needH = 0.216 + 0.07;
     const d = Math.max(needH / 2 / tanH, needW / 2 / (tanH * camera.aspect));
-    camera.position.set(0, 0.2, d); camera.lookAt(0, 0.125, 0);
+    camera.position.set(0, 0.19, d); camera.lookAt(0, 0.108, 0);
   }
   resize(); addEventListener('resize', resize);
 
@@ -744,11 +801,12 @@ async function initBoxes() {
     if (!visible) { last = now; return; }
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (!drag) { rot += vel; vel *= Math.exp(-dt * 3.2); }
-    if (!touched && !reduce) { auto += dt; rot = -0.45 + Math.sin(auto * 0.55) * 0.55; }
+    if (!touched && !reduce) { auto += dt; rot = -0.45 + Math.sin(auto * 0.55) * 0.35; }
+    if (Math.abs(gt - gk) > 0.002) { gk += (gt - gk) * Math.min(1, reduce ? 1 : dt * 6); if (Math.abs(gt - gk) <= 0.002) gk = gt; applyGhost(); }
     group.rotation.y = rot;
     renderer.render(scene, camera);
   })(performance.now());
-  window.__nivaraBoxes = { ready: true };
+  window.__nivaraBoxes = { ready: true, fit: setFit, slots, total };
 }
 
 /* ---------------- Arranque ---------------- */

@@ -52,6 +52,9 @@ ul,ol{padding:0;list-style:none}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 24px;border-radius:12px;border:1.5px solid transparent;font-weight:600;font-size:16px;line-height:1;text-decoration:none;white-space:nowrap;transition:transform .16s var(--ease-out),background-color .2s ease,border-color .2s ease,color .2s ease;-webkit-tap-highlight-color:transparent}
 .btn--sm{min-height:44px;padding:0 18px;font-size:15px}
 .btn--red{background:var(--red);color:var(--white)}
+.btn--navy{background:var(--navy);color:var(--white);margin-top:26px}
+.btn--navy:disabled{opacity:.55;cursor:default}
+.btn--navy[aria-pressed="true"]{background:var(--cobalt)}
 .btn--ghost{border-color:rgba(255,255,255,.6);color:var(--white);background:rgba(2,24,97,.34)}
 @media (hover:hover){
   .btn:hover{transform:translateY(-2px)}
@@ -204,7 +207,7 @@ ul,ol{padding:0;list-style:none}
   .lead{max-width:30ch}
   .actions{margin-top:24px}
   .actions .btn{flex:1 1 auto}
-  .cajas__view{height:min(58svh,520px);min-height:340px}
+  .cajas__view{height:min(46svh,400px);min-height:300px}
   .pillars{grid-template-columns:1fr}
   .pillars li:nth-child(even){padding-left:0;border-left:0}
   .foot__in{grid-template-columns:1fr}
@@ -317,3 +320,15 @@ ul,ol{padding:0;list-style:none}
   .rail button,.seg button,.nav__toggle,.menu a{-webkit-user-select:none;user-select:none}
   .foot nav a{min-height:44px;display:inline-flex;align-items:center}
 }
+
+/* Tabla de medidas de las cajas */
+.sizes{margin-top:26px;width:100%;max-width:460px;border-collapse:collapse;font-size:14px;color:var(--navy);font-variant-numeric:tabular-nums}
+.sizes caption{text-align:left;font-weight:600;font-size:13px;letter-spacing:.04em;color:var(--cobalt);padding-bottom:8px}
+.sizes th,.sizes td{text-align:left;padding:7px 10px 7px 0;border-top:1px solid rgba(2,24,97,.12);white-space:nowrap}
+.sizes thead th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.7}
+.sizes tbody th{font-weight:700}
+@media (max-width:560px){.sizes{font-size:13px}.sizes th,.sizes td{padding-right:6px}}
+.btn--navy+.hint{display:flex;margin-top:16px}
+
+.cajas__sizes{grid-column:1/-1;display:flex;justify-content:center}
+.cajas__sizes .sizes{margin-top:8px;max-width:620px}
