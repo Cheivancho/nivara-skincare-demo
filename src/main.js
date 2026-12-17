@@ -57,8 +57,8 @@ const KP = TL.per / 95; // los tiempos de los paneles se escalan con la duració
 const T0 = TL.hero + TL.pull + TL.lineup; // inicio del primer producto
 const prodStart = (i) => T0 + i * TL.per;
 const TOTAL = T0 + 6 * TL.per + TL.end;
-/* unidad estable: svh no cambia cuando la barra del navegador móvil se oculta o aparece */
-const UNIT = (window.CSS && CSS.supports && CSS.supports('height', '1svh')) ? 'svh' : 'vh';
+/* unidad estable: lvh (viewport grande) no cambia al ocultar/mostrar la barra del navegador y no deja ver la sección siguiente */
+const UNIT = (window.CSS && CSS.supports && CSS.supports('height', '1lvh')) ? 'lvh' : 'vh';
 stageEl.style.setProperty('--stage-h', TOTAL + 100 + UNIT);
 const pinEl = $('#pin');
 const vhPx = () => pinEl.offsetHeight || innerHeight;
@@ -249,25 +249,35 @@ const loadModel = (file, onProgress) => {
   return modelCache.get(file);
 };
 
-/* Material reflejado: simple, translúcido y con degradado hacia abajo. */
-function reflectMat(src) {
-  const glass = src.transmission > 0 || src.userData.isGlass;
-  const m = new THREE.MeshStandardMaterial({
-    color: glass ? new THREE.Color(0x6b86d8) : (src.color ? src.color.clone() : new THREE.Color(0x2a4fb8)),
-    map: glass ? null : src.map, roughness: 0.55, metalness: 0,
-    transparent: true, opacity: glass ? 0.14 : 0.24, depthWrite: false, side: THREE.DoubleSide,
-  });
-  m.onBeforeCompile = (sh) => {
+/* Reflejo: espejo vertical fiel del producto (mismo material y etiqueta), solo cara frontal con profundidad
+   para que no se superpongan caras internas, y degradado de opacidad que se apaga hacia abajo. */
+function reflectMat(src, fade) {
+  const m = src.clone();
+  const glass = !!(src.userData && src.userData.isGlass);
+  m.transparent = true; m.opacity = glass ? 0.3 : 0.4; m.depthWrite = true; m.side = THREE.FrontSide;
+  m.transmission = 0; m.envMapIntensity = (src.envMapIntensity || 1) * 0.8;
+  const prev = src.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    if (prev) prev(sh, r);
+    sh.uniforms.uFade = { value: fade };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vFy;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFy = (modelMatrix * vec4(transformed,1.0)).y;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFy;')
-      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a *= smoothstep(-0.13, 0.0, vFy);');
+    sh.fragmentShader = ('uniform float uFade;\n' + sh.fragmentShader)
+      .replace('#include <common>', '#include <common>\nvarying float vFy;')
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a *= pow(1.0 - smoothstep(0.0, uFade, -vFy), 1.6);');
   };
+  m.customProgramCacheKey = () => 'nvr' + (src.customProgramCacheKey ? src.customProgramCacheKey() : '');
+  m.needsUpdate = true;
   return m;
 }
-function mirrorOf(obj) {
+function mirrorOf(obj, height) {
+  const fade = Math.max(0.05, (height || 0.15) * 0.62);
   const c = obj.clone(true);
-  c.traverse((o) => { if (o.isMesh) { o.material = reflectMat(o.material); o.renderOrder = 1; } });
+  c.traverse((o) => {
+    if (!o.isMesh) return;
+    o.material = Array.isArray(o.material) ? o.material.map((x) => reflectMat(x, fade)) : reflectMat(o.material, fade);
+    o.renderOrder = 1; o.castShadow = false;
+  });
   const wrap = new THREE.Group(); c.scale.y = -1; wrap.add(c);
   return wrap;
 }
@@ -508,7 +518,7 @@ async function initStage() {
     const g = new THREE.Group();
     const model = gltf.scene.clone(true);
     tuneMaterials(model);
-    g.add(model); it.spin.add(g); it.spin.add(mirrorOf(model)); it.holder.add(shadowPlane(it.r));
+    g.add(model); it.spin.add(g); it.spin.add(mirrorOf(model, it.h)); it.holder.add(shadowPlane(it.r));
   };
   /* si un modelo no se puede cargar o leer, esa pieza se dibuja con su imagen en el mismo sitio y tamaño */
   const placeSprite = (it) => new Promise((resolve) => {
@@ -727,7 +737,7 @@ async function initBoxes() {
       const g = await loadModel(s.box, (v) => setNote('Cargando cajas 3D · ' + loaded + '/' + n + ' · ' + Math.round(v * 100) + ' %'));
       const model = g.scene.clone(true); tuneMaterials(model);
       model.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); s.mats.push(o.material); } });
-      s.holder.add(model); s.holder.add(mirrorOf(model)); s.holder.add(shadowPlane(s.w * MM * 0.62));
+      s.holder.add(model); s.holder.add(mirrorOf(model, new THREE.Box3().setFromObject(model).max.y)); s.holder.add(shadowPlane(s.w * MM * 0.62));
       loaded++;
     } catch (e) { console.warn('Caja no disponible: ' + s.box, e); return toFallback(); }
   }
