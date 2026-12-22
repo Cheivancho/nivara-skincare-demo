@@ -9,13 +9,15 @@
 <meta name="description" content="Seis fórmulas esenciales, sin fragancia, para una piel equilibrada. Limpiador, crema, sérum, tónico, bruma y crema de noche.">
 <meta property="og:title" content="NIVARA Skincare Studio">
 <meta property="og:description" content="Cuidado de la piel con precisión y frescura. Seis fórmulas esenciales, sin fragancia.">
-<meta property="og:image" content="assets/img/share.jpg">
+<meta property="og:image" content="https://cheivancho.github.io/nivara-skincare-demo/assets/img/share.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#021861">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="assets/logos/Nivara_monograma_color.svg" type="image/svg+xml">
 <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/img/fondo-1600.jpg" as="image">
-<link rel="stylesheet" href="css/styles.css?v=5">
+<link rel="stylesheet" href="css/styles.css?v=6">
 </head>
 <body>
 <!-- Dirección: marca de producto · paleta del brand book (Navy 60 / Cobalt 30 / Red 10) · Inter única familia ·
@@ -56,6 +58,7 @@
     </div>
     <div class="load" id="load" role="status" aria-live="polite"><span class="load__bar"><i></i></span><span class="load__txt" id="load-txt">Cargando la gama 3D</span></div>
     <div class="stage__scrim" aria-hidden="true"></div>
+    <div class="stage__fade" aria-hidden="true"></div>
 
     <div class="panel panel--hero" id="p-hero" data-enter>
       <h1 class="h-display">Cuidado de la piel con precisión y frescura.</h1>
@@ -65,6 +68,7 @@
         <a class="btn btn--ghost" href="#principios">Conocer NIVARA</a>
       </div>
     </div>
+    <a class="cue" id="cue" href="#gama" data-jump="gama" aria-label="Desliza para ver la gama"><span>Desliza</span><i aria-hidden="true"></i></a>
 
     <div class="panel panel--range" id="p-range" aria-hidden="true">
       <h2 class="h-title">Seis fórmulas.<br>Una rutina.</h2>
@@ -72,37 +76,37 @@
     </div>
 
     <article class="panel panel--prod" data-i="0" id="gama">
-      <p class="tag">Dispensador</p>
+      <p class="tag"><b>01</b><span>Dispensador</span></p>
       <h2 class="h-prod">Gentle Cleanser</h2>
       <p class="lead lead--sm">Limpia sin resecar.</p>
       <dl class="facts"><div><dt>Paso</dt><dd>Limpiar</dd></div><div><dt>Contenido</dt><dd>100 ml</dd></div><div><dt>Fórmula</dt><dd>Sin fragancia</dd></div></dl>
     </article>
     <article class="panel panel--prod" data-i="1">
-      <p class="tag">Tubo</p>
+      <p class="tag"><b>02</b><span>Tubo</span></p>
       <h2 class="h-prod">Barrier Cream</h2>
       <p class="lead lead--sm">Cuida la barrera de la piel, cada día.</p>
       <dl class="facts"><div><dt>Paso</dt><dd>Proteger</dd></div><div><dt>Contenido</dt><dd>100 ml</dd></div><div><dt>Fórmula</dt><dd>Sin fragancia</dd></div></dl>
     </article>
     <article class="panel panel--prod" data-i="2">
-      <p class="tag">Gotero</p>
+      <p class="tag"><b>03</b><span>Gotero</span></p>
       <h2 class="h-prod">Glow Serum</h2>
       <p class="lead lead--sm">Una dosis precisa, gota a gota.</p>
       <dl class="facts"><div><dt>Paso</dt><dd>Tratar</dd></div><div><dt>Contenido</dt><dd>100 ml</dd></div><div><dt>Fórmula</dt><dd>Sin fragancia</dd></div></dl>
     </article>
     <article class="panel panel--prod" data-i="3">
-      <p class="tag">Frasco</p>
+      <p class="tag"><b>04</b><span>Frasco</span></p>
       <h2 class="h-prod">Balance Toner</h2>
       <p class="lead lead--sm">Equilibra la piel después de limpiar.</p>
       <dl class="facts"><div><dt>Paso</dt><dd>Equilibrar</dd></div><div><dt>Contenido</dt><dd>100 ml</dd></div><div><dt>Fórmula</dt><dd>Sin fragancia</dd></div></dl>
     </article>
     <article class="panel panel--prod" data-i="4">
-      <p class="tag">Spray</p>
+      <p class="tag"><b>05</b><span>Spray</span></p>
       <h2 class="h-prod">Hydra Mist</h2>
       <p class="lead lead--sm">Hidratación en bruma, cuando la necesites.</p>
       <dl class="facts"><div><dt>Paso</dt><dd>Refrescar</dd></div><div><dt>Contenido</dt><dd>100 ml</dd></div><div><dt>Fórmula</dt><dd>Sin fragancia</dd></div></dl>
     </article>
     <article class="panel panel--prod" data-i="5">
-      <p class="tag">Pote</p>
+      <p class="tag"><b>06</b><span>Pote</span></p>
       <h2 class="h-prod">Night Cream</h2>
       <p class="lead lead--sm">Cierra la rutina antes de dormir.</p>
       <dl class="facts"><div><dt>Paso</dt><dd>Nutrir</dd></div><div><dt>Contenido</dt><dd>50 ml</dd></div><div><dt>Fórmula</dt><dd>Sin fragancia</dd></div></dl>
@@ -121,16 +125,18 @@
 
 <!-- 2 · LA MARCA -->
 <section class="sec sec--navy" id="principios" data-header="dark">
+  <img class="marca__bg" src="assets/img/fondo-1600.jpg" alt="" width="1600" height="506" loading="lazy">
+  <div class="marca__veil" aria-hidden="true"></div>
   <div class="wrap grid-2">
     <div>
       <h2 class="h-title">Pocos productos, bien pensados.</h2>
       <p class="statement" id="statement">NIVARA une el rigor de un laboratorio con la delicadeza de una flor abierta. Una gama corta, diseño preciso y presencia botánica para una rutina diaria simple.</p>
     </div>
     <ul class="pillars">
-      <li><h3>Propósito</h3><p>Hacer que el cuidado diario de la piel sea claro, simple y agradable.</p></li>
-      <li><h3>Promesa</h3><p>Fórmulas esenciales, sin fragancia, para una piel equilibrada.</p></li>
-      <li><h3>Posicionamiento</h3><p>Skincare de estudio: gama corta, diseño preciso, presencia botánica.</p></li>
-      <li><h3>Valores</h3><p>Claridad, cuidado, precisión y frescura.</p></li>
+      <li><span class="pillars__n" aria-hidden="true">01</span><h3>Propósito</h3><p>Hacer que el cuidado diario de la piel sea claro, simple y agradable.</p></li>
+      <li><span class="pillars__n" aria-hidden="true">02</span><h3>Promesa</h3><p>Fórmulas esenciales, sin fragancia, para una piel equilibrada.</p></li>
+      <li><span class="pillars__n" aria-hidden="true">03</span><h3>Posicionamiento</h3><p>Skincare de estudio: gama corta, diseño preciso, presencia botánica.</p></li>
+      <li><span class="pillars__n" aria-hidden="true">04</span><h3>Valores</h3><p>Claridad, cuidado, precisión y frescura.</p></li>
     </ul>
   </div>
 </section>
@@ -212,6 +218,6 @@
   </div>
 </footer>
 
-<script src="js/app.js?v=5" type="module"></script>
+<script src="js/app.js?v=6" type="module"></script>
 </body>
 </html>

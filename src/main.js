@@ -378,6 +378,8 @@ const panels = {
 };
 const railBtns = $$('button', panels.rail);
 const scrimEl = $('.stage__scrim');
+const fadeEl = $('.stage__fade');
+const cueEl = $('#cue');
 
 const root = document.documentElement;
 const fbEl = $('#fb'), loadEl = $('#load'), loadTxt = $('#load-txt');
@@ -419,6 +421,10 @@ function updatePanels(sv) {
     if (rl.scrollWidth > rl.clientWidth + 2) rl.scrollTo({ left: rb.offsetLeft - (rl.clientWidth - rb.offsetWidth) / 2, behavior: reduce || !rl._seen ? 'auto' : 'smooth' });
     rl._seen = true;
   }
+  const kf = ramp(sv, TOTAL - 36, TOTAL - 4).toFixed(3);
+  if (fadeEl._k !== kf) { fadeEl._k = kf; fadeEl.style.setProperty('--fade', kf); }
+  const kc = (1 - ramp(sv, 2, 14)).toFixed(3);
+  if (cueEl._k !== kc) { cueEl._k = kc; cueEl.style.setProperty('--cue', kc); }
   const ksc = Math.max(heroA, prodA).toFixed(3);
   if (scrimEl._k !== ksc) { scrimEl._k = ksc; scrimEl.style.setProperty('--scrim', ksc); }
   return cur;
@@ -580,15 +586,15 @@ async function initStage() {
     const asp = W && H ? W / H : innerWidth / innerHeight; const pt = asp < 0.9;
     if (kind === 'hero') {
       const p = items[0];
-      return pt ? { tx: p.x, ty: 0.1, h: 0.5, ox: 0, oy: -0.2 } : { tx: p.x, ty: 0.105, h: 0.31, ox: 0.2, oy: 0 };
+      return pt ? { tx: p.x, ty: 0.1, h: 0.5, ox: 0, oy: -0.2, f: 0 } : { tx: p.x, ty: 0.105, h: 0.31, ox: 0.2, oy: 0, f: 0 };
     }
     if (kind === 'lineup') return { tx: 0, ty: 0.095, h: pt ? 1.25 : 0.47, ox: 0, oy: pt ? 0.04 : -0.1, minW: 0.92 };
     const p = items[i];
     const hh = Math.max(p.h * 1.3, 0.19);
-    return pt ? { tx: p.x, ty: p.h * 0.5, h: hh * 1.7, ox: 0, oy: 0.2 } : { tx: p.x, ty: p.h * 0.5 + 0.004, h: hh * 1.02, ox: 0.2, oy: 0 };
+    return pt ? { tx: p.x, ty: p.h * 0.5, h: hh * 1.7, ox: 0, oy: 0.2, f: 1 } : { tx: p.x, ty: p.h * 0.5 + 0.004, h: hh * 1.02, ox: 0.2, oy: 0, f: 1 };
   }
   const mixPose = (a, b, t) => {
-    const o = {}; for (const k of ['tx', 'ty', 'h', 'ox', 'oy']) o[k] = lerp(a[k] ?? 0, b[k] ?? 0, t);
+    const o = {}; for (const k of ['tx', 'ty', 'h', 'ox', 'oy', 'f']) o[k] = lerp(a[k] ?? 0, b[k] ?? 0, t);
     o.minW = lerp(a.minW ?? 0, b.minW ?? 0, t); return o;
   };
   function poseAt(sv) {
@@ -628,7 +634,7 @@ async function initStage() {
   canvas.addEventListener('webglcontextrestored', () => { rW = -1; resize(); if (revealed && !glBroken) setFallback(false); });
 
   /* --- bucle --- */
-  const state = { tx: 0, ty: 0, h: 0.34, ox: 0, oy: 0, minW: 0, init: false };
+  const state = { tx: 0, ty: 0, h: 0.34, ox: 0, oy: 0, f: 0, minW: 0, init: false };
   const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
   addEventListener('pointermove', (e) => { pointer.x = e.clientX / innerWidth - 0.5; pointer.y = e.clientY / innerHeight - 0.5; }, { passive: true });
   let last = performance.now(); let visible = true; let lastY = -1; const perf = { n: 0, sum: 0, warm: 0 };
@@ -651,7 +657,7 @@ async function initStage() {
     const sv = clamp(((scrollY - stageTop()) / vh) * 100, 0, TOTAL);
     const target = poseAt(sv);
     const k = state.init ? 1 - Math.exp(-dt * (reduce ? 30 : 11)) : 1;
-    for (const key of ['tx', 'ty', 'h', 'ox', 'oy', 'minW']) state[key] = lerp(state[key], target[key] ?? 0, k);
+    for (const key of ['tx', 'ty', 'h', 'ox', 'oy', 'f', 'minW']) state[key] = lerp(state[key], target[key] ?? 0, k);
     state.init = true;
 
     pointer.sx = lerp(pointer.sx, pointer.x, 1 - Math.exp(-dt * 4)); pointer.sy = lerp(pointer.sy, pointer.y, 1 - Math.exp(-dt * 4));
@@ -681,6 +687,9 @@ async function initStage() {
       if (reduce) target = -0.12;
       it.rot = lerp(it.rot, target, 1 - Math.exp(-dt * 5));
       it.spin.rotation.y = it.rot;
+      /* en el plano de un producto, los vecinos se apartan hacia fuera del encuadre: nunca quedan detrás del texto */
+      const d = it.x - state.tx, ad = Math.abs(d), w = ramp(ad, 0.02, 0.1);
+      it.holder.position.x = it.x + Math.sign(d) * state.f * ease(w) * (W / H < 0.9 ? 0.16 : 0.34);
       if (it.born && now - it.born < 900) { const k = ease(clamp((now - it.born) / 900)); it.holder.scale.setScalar(0.9 + 0.1 * k); } else if (it.born) { it.holder.scale.setScalar(1); it.born = 0; }
     });
 
@@ -1055,3 +1064,11 @@ function initReveal() {
 }
 initReveal();
 initPetals();
+function initPetalSoft() {
+  const pv = $('#petals');
+  if (!pv) return;
+  const zones = [stageEl, $('#cierre')].filter(Boolean); const on = new Set();
+  const zIO = new IntersectionObserver((en) => { en.forEach((e) => (e.isIntersecting ? on.add(e.target) : on.delete(e.target))); pv.classList.toggle('is-soft', !on.size); }, { threshold: 0, rootMargin: '-48px 0px -48px 0px' });
+  zones.forEach((z) => zIO.observe(z));
+}
+initPetalSoft();

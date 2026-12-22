@@ -335,3 +335,31 @@ ul,ol{padding:0;list-style:none}
 
 .cajas__sizes{grid-column:1/-1;display:flex;justify-content:center}
 .cajas__sizes .sizes{margin-top:8px;max-width:620px}
+
+/* ===== v6: transición de cierre del escenario, indicador de scroll, marca con fondo, pétalos suaves ===== */
+.stage__fade{position:absolute;inset:0;z-index:2;pointer-events:none;background:var(--navy);opacity:var(--fade,0)}
+.cue{position:absolute;z-index:4;left:50%;bottom:calc(max(22px,env(safe-area-inset-bottom)) + var(--bar));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;min-height:44px;padding:6px 14px;color:var(--white);font-weight:600;font-size:12px;letter-spacing:.2em;text-transform:uppercase;text-decoration:none;text-shadow:0 1px 10px rgba(2,12,60,.6);opacity:var(--cue,1);visibility:visible}
+.cue i{display:block;width:22px;height:36px;border:1.5px solid rgba(255,255,255,.8);border-radius:12px;position:relative}
+.cue i::after{content:"";position:absolute;left:50%;top:7px;width:3px;height:7px;margin-left:-1.5px;border-radius:2px;background:var(--white);animation:cue 1.8s var(--ease-io) infinite}
+@keyframes cue{0%{transform:translateY(0);opacity:1}70%{transform:translateY(11px);opacity:0}100%{transform:translateY(0);opacity:0}}
+.load:not(.is-done)~.cue{opacity:0}
+.tag b{font-weight:800;letter-spacing:.06em;color:var(--white);font-variant-numeric:tabular-nums}
+.tag b::after{content:" / 06";opacity:.6;font-weight:600}
+.tag span{opacity:.9}
+.tag::before{order:2}
+.tag b{order:0}
+.tag span{order:3}
+#petals{transition:opacity .6s ease}
+#petals.is-soft{opacity:.42}
+#principios{overflow:hidden}
+.marca__bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.95;filter:saturate(.95)}
+.marca__veil{position:absolute;inset:0;background:linear-gradient(180deg,var(--navy) 0%,rgba(2,24,97,.95) 30%,rgba(2,24,97,.78) 62%,rgba(2,24,97,.55) 100%)}
+#principios .wrap{position:relative}
+#principios .statement,#principios .pillars p{text-shadow:0 1px 14px rgba(2,12,60,.7)}
+.pillars{position:relative}
+.pillars li{position:relative}
+.pillars__n{display:block;margin-bottom:14px;font-weight:700;font-size:13px;letter-spacing:.16em;color:var(--red);font-variant-numeric:tabular-nums;filter:brightness(1.5) saturate(1.2)}
+.pillars li{background:linear-gradient(180deg,rgba(255,255,255,.04),transparent)}
+@media (max-width:980px){.cue{display:none}}
+@media (orientation:landscape) and (max-height:520px){.cue{display:none}}
+@media (prefers-reduced-motion:reduce){.cue i::after{animation:none}}
