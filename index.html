@@ -13,11 +13,12 @@
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#021861">
+<meta name="color-scheme" content="only light">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="assets/logos/Nivara_monograma_color.svg" type="image/svg+xml">
 <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/img/fondo-1600.jpg" as="image">
-<link rel="stylesheet" href="css/styles.css?v=6">
+<link rel="stylesheet" href="css/styles.css?v=7">
 </head>
 <body>
 <!-- Dirección: marca de producto · paleta del brand book (Navy 60 / Cobalt 30 / Red 10) · Inter única familia ·
@@ -46,6 +47,7 @@
   <a class="btn btn--red" href="#rutina">Armar mi rutina</a>
 </div>
 
+<div class="bgfix" aria-hidden="true"></div>
 <main>
 <!-- 1 · ESCENARIO: hero + gama (una sola pantalla fija, el scroll mueve la cámara) -->
 <section class="stage" id="inicio" aria-label="Gama NIVARA">
@@ -125,8 +127,6 @@
 
 <!-- 2 · LA MARCA -->
 <section class="sec sec--navy" id="principios" data-header="dark">
-  <img class="marca__bg" src="assets/img/fondo-1600.jpg" alt="" width="1600" height="506" loading="lazy">
-  <div class="marca__veil" aria-hidden="true"></div>
   <div class="wrap grid-2">
     <div>
       <h2 class="h-title">Pocos productos, bien pensados.</h2>
@@ -142,7 +142,7 @@
 </section>
 
 <!-- 3 · RUTINA -->
-<section class="sec sec--mist" id="rutina" data-header="light">
+<section class="sec sec--mist" id="rutina" data-header="dark">
   <div class="wrap">
     <div class="rutina__head">
       <h2 class="h-title h-title--navy">Tu rutina, en pocos pasos.</h2>
@@ -164,7 +164,7 @@
 </section>
 
 <!-- 4 · CAJAS -->
-<section class="sec sec--paper" id="cajas" data-header="light">
+<section class="sec sec--paper" id="cajas" data-header="dark">
   <div class="wrap cajas">
     <div class="cajas__copy">
       <h2 class="h-title h-title--navy">Cada envase llega en su caja.</h2>
@@ -196,7 +196,6 @@
 
 <!-- 5 · CIERRE -->
 <section class="close" id="cierre" data-header="dark">
-  <img class="close__bg" src="assets/img/fondo-1600.jpg" alt="" width="1600" height="506" loading="lazy">
   <div class="close__scrim" aria-hidden="true"></div>
   <div class="wrap close__in">
     <h2 class="h-display h-display--sm">Una rutina simple empieza con un solo paso.</h2>
@@ -218,6 +217,6 @@
   </div>
 </footer>
 
-<script src="js/app.js?v=6" type="module"></script>
+<script src="js/app.js?v=7" type="module"></script>
 </body>
 </html>

@@ -855,7 +855,7 @@ function initPetals2D() {
   const dsp = (c, sz) => ctx.drawImage(atlas, c[0] * CELL, c[1] * CELL, CELL, CELL, -sz / 2, -sz / 2, sz, sz);
   /* en móvil: menos pétalos, más pequeños y más tenues, para que no tapen el texto ni pesen */
   const SM = Math.min(innerWidth, innerHeight) < 700;
-  const N = SM ? 6 : 16, SZ = SM ? 0.5 : 1, AL = SM ? 0.62 : 1;
+  const N = SM ? 3 : 6, SZ = SM ? 0.5 : 0.8, AL = SM ? 0.5 : 0.7;
   const rnd = (a, b) => a + Math.random() * (b - a);
   let W = 0, H = 0;
   const size = () => { if (W === innerWidth && H === innerHeight) return; const d = Math.min(devicePixelRatio || 1, SM ? 1 : 1.5); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); };
@@ -867,9 +867,9 @@ function initPetals2D() {
   /* ráfagas: muchos pétalos que cruzan la pantalla rápido al entrar a una sección */
   const B = []; let lastBurst = 0, dirB = 1;
   window.__burst = (n = 30) => {
-    const t = performance.now(); if (t - lastBurst < 1200) return; lastBurst = t;
+    const t = performance.now(); if (t - lastBurst < 5000) return; lastBurst = t;
     dirB = -dirB;
-    for (let i = 0; i < n && B.length < (SM ? 24 : 90); i++) {
+    for (let i = 0; i < Math.min(n, SM ? 4 : 8) && B.length < (SM ? 4 : 8); i++) {
       const dep = rnd(0.35, 1);
       B.push({ x: dirB > 0 ? rnd(-260, -30) : W + rnd(30, 260), y: rnd(-0.05, 0.9) * H, vx: dirB * rnd(480, 860) * (0.6 + dep * 0.5), vy: rnd(-90, 150), d: dep,
         sp: pick(), rot: rnd(0, 6.28), vr: rnd(-2.4, 2.4), ph: rnd(0, 6.28), t0: t + rnd(0, 700) });
@@ -985,7 +985,7 @@ function initPetals3D() {
   const take = () => { const m = pool.pop() || newMesh(); m.visible = true; return m; };
   const give = (m) => { m.visible = false; pool.push(m); };
 
-  const N = SM ? 6 : 15, SZ = SM ? 0.34 : 0.6, AL = SM ? 0.46 : 0.85;
+  const N = SM ? 3 : 6, SZ = SM ? 0.34 : 0.55, AL = SM ? 0.4 : 0.7;
   let W = 0, H = 0;
   const size = () => {
     if (W === innerWidth && H === innerHeight) return;
@@ -1004,9 +1004,9 @@ function initPetals3D() {
   });
   const B = []; let lastBurst = 0, dirB = 1;
   window.__burst = (n = 30) => {
-    const t = performance.now(); if (t - lastBurst < 1200) return; lastBurst = t;
+    const t = performance.now(); if (t - lastBurst < 5000) return; lastBurst = t;
     dirB = -dirB;
-    for (let i = 0; i < n && B.length < (SM ? 24 : 90); i++) {
+    for (let i = 0; i < Math.min(n, SM ? 4 : 8) && B.length < (SM ? 4 : 8); i++) {
       const dep = rnd(0.35, 1);
       const m = take(); const sz = (60 + 90 * dep) * SZ; m.scale.setScalar(sz); m.material.opacity = (0.75 + 0.25 * dep) * AL;
       B.push({ m, x: dirB > 0 ? rnd(-260, -30) : W + rnd(30, 260), y: rnd(-0.05, 0.9) * H, vx: dirB * rnd(480, 860) * (0.6 + dep * 0.5), vy: rnd(-90, 150), d: dep,

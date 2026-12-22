@@ -24,7 +24,7 @@
   -webkit-text-size-adjust:100%;
 }
 *,*::before,*::after{box-sizing:border-box}
-html{scroll-behavior:auto;background:var(--navy)}
+html{scroll-behavior:auto;background:var(--navy);color-scheme:only light}
 body{margin:0;color:var(--ink);background:var(--navy);font-size:17px;line-height:1.55;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:hidden}
 img{display:block;max-width:100%}
 a{color:inherit}
@@ -363,3 +363,37 @@ ul,ol{padding:0;list-style:none}
 @media (max-width:980px){.cue{display:none}}
 @media (orientation:landscape) and (max-height:520px){.cue{display:none}}
 @media (prefers-reduced-motion:reduce){.cue i::after{animation:none}}
+
+/* ===== v7: fondo continuo (el floral nunca se corta), secciones de cristal, sin zonas negras ni claras ===== */
+:root{--veil:linear-gradient(180deg,rgba(2,24,97,.6),rgba(2,24,97,.46) 50%,rgba(2,24,97,.6))}
+body{background:transparent}
+.bgfix{position:fixed;left:0;right:0;top:0;height:100vh;height:100lvh;z-index:-1;background:var(--veil),url("../assets/img/fondo-1600.jpg") center/cover no-repeat var(--navy);pointer-events:none}
+.stage__fade{background:var(--veil),url("../assets/img/fondo-1600.jpg") center/cover no-repeat var(--navy)}
+.sec--navy,.sec--mist,.sec--paper,.close,.foot{background:transparent}
+.foot{background:rgba(2,24,97,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.close__scrim{background:linear-gradient(90deg,rgba(2,24,97,.45) 0%,rgba(2,24,97,.2) 50%,rgba(2,24,97,0) 80%)}
+.close__bg{display:none}
+.marca__bg,.marca__veil{display:none}
+.h-title--navy{color:var(--white)}
+.sec .h-title,.sec .lead,.sec .statement{text-shadow:0 1px 2px rgba(2,12,60,.4),0 2px 22px rgba(2,12,60,.45)}
+.lead--ink{color:var(--white);opacity:.94}
+.hint{color:#cfe0ff}.hint::before{border-color:#cfe0ff;background:radial-gradient(circle,#cfe0ff 0 3px,transparent 4px)}
+.btn--navy{background:var(--white);color:var(--navy)}
+.btn--navy[aria-pressed="true"]{background:var(--cobalt);color:var(--white)}
+.sizes{color:var(--white)}.sizes caption{color:#cfe0ff}.sizes th,.sizes td{border-top-color:rgba(255,255,255,.24)}
+.cajas__sizes .sizes{background:rgba(2,24,97,.4);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:16px;padding:6px 18px 10px;border-collapse:separate}
+.seg{background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.seg button{color:var(--white)}
+.seg__thumb{background:var(--white)}
+.seg button[aria-selected="true"]{color:var(--navy)}
+.step{background:rgba(255,255,255,.93);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.anytime{background:rgba(2,24,97,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.cajas__view{background:linear-gradient(180deg,rgba(255,255,255,.95) 0%,rgba(238,243,252,.9) 100%)}
+.pillars li{background:rgba(2,24,97,.34);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.pillars li{padding-left:24px!important}
+.pillars{border-top:0;gap:12px;border-radius:0}
+.pillars li,.pillars li:nth-child(even){border:0;border-radius:18px;padding:26px 24px 28px}
+@media (max-width:980px){.pillars{grid-template-columns:1fr}}
+#petals.is-soft{opacity:.3}
+.nav::before{background:rgba(2,24,97,.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.nav .btn--red{box-shadow:0 0 0 1px rgba(255,255,255,.2)}
