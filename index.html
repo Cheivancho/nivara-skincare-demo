@@ -12,6 +12,17 @@
 <meta property="og:image" content="https://cheivancho.github.io/nivara-skincare-demo/assets/img/share.jpg">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="build" content="7">
+<script>
+/* Si el navegador guardó una página vieja, se pide la actual una sola vez (GitHub Pages cachea el HTML unos minutos). */
+(function(){try{
+  var me=(document.querySelector('meta[name=build]')||{}).content;
+  fetch(location.pathname,{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){
+    var m=t.match(/name="build" content="([^"]+)"/);
+    if(m&&m[1]!==me&&sessionStorage.getItem('nv-b')!==m[1]){sessionStorage.setItem('nv-b',m[1]);location.replace(location.pathname+'?b='+m[1]+location.hash);}
+  }).catch(function(){});
+}catch(e){}})();
+</script>
 <meta name="theme-color" content="#021861">
 <meta name="color-scheme" content="only light">
 <meta name="robots" content="noindex, nofollow">
